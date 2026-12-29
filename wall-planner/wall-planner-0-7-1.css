@@ -1,4 +1,4 @@
-/* Wall Planner 0.7.0 – loaded on the module page only. Sizes are multiples of three units set in fitSize:
+/* Wall Planner 0.7.1 – loaded on the module page only. Sizes are multiples of three units set in fitSize:
    --u texts and tap areas (1px, more on large screens), --g spacing (smaller on small screens), --c clock and header.
    Arrangement: is-duo two columns, is-low little height, is-slim narrow columns, is-wide room for wide dialogs */
 .wp {
@@ -75,7 +75,7 @@
 .wp-card--small { padding: calc(14 * var(--g)) calc(14 * var(--g)) calc(16 * var(--g)) calc(16 * var(--g)); gap: calc(8 * var(--g)); }
 .wp-card--small h2 { font-size: calc(18 * var(--u)); line-height: calc(36 * var(--u)); }
 .wp-card-head { display: flex; justify-content: space-between; align-items: center; gap: calc(8 * var(--g)); flex-shrink: 0; }
-.wp:not(.is-low) .wp-col .wp-card--grow > .wp-card-head { min-height: calc(48 * var(--u)); } /* the three headings stand on one line */
+.wp-col .wp-card--grow > .wp-card-head { min-height: calc(48 * var(--u)); } /* the three headings stand on one line */
 /* "Today" gets the height its events need, "tomorrow" gives way first but keeps its first event */
 .wp-card--today { flex: 1 1 auto; }
 .wp-card--tm { flex: 0 8 auto; min-height: calc(124 * var(--u) + 46 * var(--g)); }
@@ -119,6 +119,11 @@
 .is-duo .is-strip .wp-card--small { gap: calc(12 * var(--g)); }
 .is-duo .is-strip .wp-scroll { gap: calc(16 * var(--g)); }
 
+/* "+2 more" beside the heading "Today" */
+.wp-more { display: flex; align-items: center; gap: calc(4 * var(--u)); min-height: calc(48 * var(--u)); margin-left: auto; padding: 0 calc(8 * var(--g)); border: 0; border-radius: calc(24 * var(--u)); background: none;
+  color: var(--wp-pri-bg); font-size: calc(16 * var(--u)); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.wp-more:active { background: var(--wp-line); }
+
 /* Plus buttons */
 .wp-plus { width: calc(48 * var(--u)); height: calc(48 * var(--u)); border-radius: 50%; border: 0; background: var(--wp-tonal); color: var(--wp-pri-bg);
   position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
@@ -131,7 +136,8 @@
   background: none; color: inherit; text-align: left; cursor: pointer; }
 .wp-ev:active, .wp-tm:active { background: var(--wp-line); }
 .wp-ev--fam { background: var(--wp-hl-bg); }
-.wp-ev-time { min-width: calc(54 * var(--u) + 14 * var(--g)); flex-shrink: 0; font-size: calc(18 * var(--u)); font-weight: 600; font-variant-numeric: tabular-nums; }
+/* Wide enough for "all day" in German, so that all titles start on one line */
+.wp-ev-time { min-width: calc(78 * var(--u)); flex-shrink: 0; font-size: calc(18 * var(--u)); font-weight: 600; font-variant-numeric: tabular-nums; }
 .wp-ev-time--ad { font-size: calc(16 * var(--u)); white-space: nowrap; font-weight: 500; color: var(--wp-muted); }
 .wp-ev-body { flex: 1; min-width: 0; }
 .wp-ev-title, .wp-task-title, .wp-tm-title, .wp-shop-name { overflow-wrap: break-word; hyphens: auto; hyphenate-limit-chars: 10 4 4; }
@@ -148,16 +154,15 @@
 .wp-tm-hint { white-space: nowrap; flex-shrink: 0; display: inline-flex; align-items: center; gap: calc(6 * var(--g)); font-size: calc(16 * var(--u)); color: var(--wp-muted); }
 .wp-tm-chev { transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1); }
 .wp-tm-toggle.is-open .wp-tm-chev { transform: rotate(180deg); }
-.wp-tm { display: flex; gap: calc(14 * var(--g)); align-items: center; width: 100%; min-height: calc(48 * var(--u)); padding: calc(4 * var(--g)) calc(12 * var(--g)); border: 0; border-radius: calc(12 * var(--u));
+.wp-tm { display: flex; gap: calc(14 * var(--g)); align-items: center; width: 100%; min-height: calc(48 * var(--u)); padding: calc(4 * var(--g)) calc(12 * var(--g)); border: solid transparent; border-width: 0 1px; border-radius: calc(12 * var(--u));
   background: none; color: inherit; text-align: left; cursor: pointer; }
-.wp-tm-time { min-width: calc(66 * var(--u) + 12 * var(--g)); white-space: nowrap; flex-shrink: 0; font-size: calc(16 * var(--u)); color: var(--wp-muted); }
+.wp-tm-time { min-width: calc(78 * var(--u)); white-space: nowrap; flex-shrink: 0; font-size: calc(16 * var(--u)); color: var(--wp-muted); }
 .wp-tm-title { flex: 1; font-size: calc(17 * var(--u)); min-width: 0; }
 .wp-tm .wp-dot { width: calc(10 * var(--u)); height: calc(10 * var(--u)); }
 /* Narrow columns: the circles move below the title, so that it gets the full width */
 .is-slim .wp-ev, .is-slim .wp-task { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: calc(12 * var(--g)); row-gap: calc(2 * var(--g)); align-items: center; align-content: center; }
 .is-slim .wp-ev-body, .is-slim .wp-task-body { display: contents; }
 .is-slim .wp-ev-time, .is-slim .wp-check { grid-column: 1; grid-row: 1 / 3; }
-.is-slim .wp-ev-time { min-width: calc(74 * var(--u)); }
 .is-slim .wp-ev-title, .is-slim .wp-task-title { grid-column: 2 / 4; grid-row: 1; }
 .is-slim .wp-ev .wp-faces, .is-slim .wp-task .wp-faces { grid-column: 2; grid-row: 2; }
 .is-slim .wp-ev .wp-ev-who, .is-slim .wp-task-meta { grid-column: 3; grid-row: 2; margin-left: calc(-4 * var(--g)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -380,7 +385,7 @@
 .wp-small-row.is-single > * { grid-column: 1 / -1; }
 .wp-small-row.is-tall { flex: 1; min-height: 0; }
 .wp-small-row.is-tall .wp-bd-list { max-height: none; }
-.wp--12h .wp-ev-time { min-width: calc(74 * var(--u) + 12 * var(--g)); }
+.wp--12h .wp-ev-time, .wp--12h .wp-tm-time { min-width: calc(86 * var(--u)); }
 .wp-dlg--pin { width: calc(380 * var(--u)); }
 .wp-pin-hint { min-height: calc(58 * var(--u)); padding: calc(16 * var(--u)) calc(24 * var(--u)) 0; text-align: center; font-size: calc(16 * var(--u)); }
 .wp-pin-hint.is-bad { color: var(--wp-over); }

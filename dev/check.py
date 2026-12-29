@@ -65,6 +65,21 @@ TILES = r'''() => {
   return bad.slice(0, 6);
 }'''
 
+# Titles below each other, headings of columns side by side (two columns: shopping may stand below tasks)
+LINES = r'''() => {
+  const left = (s) => [...new Set([...document.querySelectorAll(s)].filter((e) => e.getClientRects().length).map((e) => Math.round(e.getBoundingClientRect().left)))];
+  const bad = ['.wp-ev-title', '.wp-tm-title'].map((s) => [s, left(s)]).filter(([, l]) => l.length > 1).map(String);
+  const heads = [...document.querySelectorAll('.wp-card--today h2, .wp-card--grow h2')].map((e) => e.getBoundingClientRect()).filter((r) => r.width && r.top < 200 * innerHeight / 800).map((r) => r.top);
+  if (Math.max(...heads) - Math.min(...heads) > 1) bad.push('headings ' + heads);
+  return bad;
+}'''
+# The hint "+n more" says exactly how many events of today end below the visible part
+MORE = r'''() => {
+  const l = document.querySelector('.wp-card--today .wp-scroll'), end = l.getBoundingClientRect().bottom + 4, b = document.querySelector('.wp-more');
+  const n = [...l.querySelectorAll('.wp-ev')].filter((e) => e.getBoundingClientRect().bottom > end).length, says = b.getClientRects().length ? parseInt(b.textContent.slice(1), 10) : 0;
+  return n === says ? '' : `${n} hidden, says ${says}`;
+}'''
+
 # Text contrast against the nearest solid background, WCAG AA (4.5, large text 3); smallest font
 CONTRAST = r'''() => {
   const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
@@ -195,6 +210,17 @@ async def main():
         ok('no shopping list yet: says so', 'create one in Yuvomi' in await pg.evaluate('document.querySelector(".wp-msg")?.textContent || ""') and 'create one in Yuvomi' in await pg.evaluate('document.querySelector(".wp-shop-list").innerText'))
         await ctx.close()
 
+        print('— Lists')
+        ctx, pg = await open_page((706, 545), notes=note); ev = pg.evaluate
+        names = await ev('[...document.querySelectorAll(".wp-bd-name")].map((e) => e.textContent)')
+        ok('birthdays: next one first, yesterday last', names[0].startswith('Aunt Rosa') and names[-1].startswith('Grandma Elsie'), names)
+        before = await ev('document.querySelector(".wp-more").textContent')
+        for _ in range(5):
+            if await pg.locator('.wp-more').is_visible():
+                await pg.click('.wp-more'); await pg.wait_for_timeout(150)
+        ok('"more" leads to the last event and then disappears', before.startswith('+') and not await pg.locator('.wp-more').is_visible() and not await ev(MORE), before)
+        await ctx.close()
+
         print('— PIN for new entries')
         locked = [{**note[0], 'content': 'PIN: 1234\n\nwall-planner:1 {"pinEvent":true,"pinTask":true,"pinShop":true,"pinBirthday":true}'}]
         PLUS = {'event': '.wp-card--today .wp-plus', 'task': '.wp-col--mid .wp-plus', 'birthday': '.wp-card--small .wp-plus'}
@@ -316,6 +342,8 @@ async def main():
                     await pg.screenshot(path=os.path.join(SHOTS, f'{s}-{name.replace(" ", "-")}.png'))
 
             await look('main view', '.wp')
+            ok(f'{s} titles of today start on one line, headings of the columns too', not await ev(LINES), await ev(LINES))
+            ok(f'{s} events that do not fit are counted', not await ev(MORE), await ev(MORE))
             ok(f'{s} tiles', not await ev(TILES), await ev(TILES))
             if await pg.locator('.wp-seg').first.is_visible():
                 await pg.click('.wp-col--mid .wp-seg-btn >> nth=1'); await look('main view with shopping', '.wp')
@@ -360,8 +388,8 @@ async def main():
                 await ctx.close()
 
         print('— Languages')
-        ctx, pg = await open_page((960, 564), '?lang=de'); ok('German main view, 8 inches', not await pg.evaluate(LAYOUT, '.wp') + await pg.evaluate(TILES), await pg.evaluate(LAYOUT, '.wp') + await pg.evaluate(TILES)); ok('all German texts exist', not await pg.evaluate('window.__miss')); await ctx.close()
-        ctx, pg = await open_page((960, 564), '?lang=en&clock=12h&region=en-US'); ok('12-hour clock, 8 inches', not await pg.evaluate(LAYOUT, '.wp'), await pg.evaluate(LAYOUT, '.wp')); await ctx.close()
+        ctx, pg = await open_page((960, 564), '?lang=de'); bad = await pg.evaluate(LAYOUT, '.wp') + await pg.evaluate(TILES) + await pg.evaluate(LINES); ok('German main view, 8 inches', not bad, bad); ok('all German texts exist', not await pg.evaluate('window.__miss')); await ctx.close()
+        ctx, pg = await open_page((960, 564), '?lang=en&clock=12h&region=en-US'); bad = await pg.evaluate(LAYOUT, '.wp') + await pg.evaluate(LINES); ok('12-hour clock, 8 inches', not bad, bad); await ctx.close()
         ok('no script errors', not errors, errors)
         await browser.close()
     srv.shutdown()

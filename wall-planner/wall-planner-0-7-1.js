@@ -1,5 +1,5 @@
 /**
- * Wall Planner 0.7.0 – interactive family wall calendar for Yuvomi (MIT)
+ * Wall Planner 0.7.1 – interactive family wall calendar for Yuvomi (MIT)
  * Reads and writes through /api/v1 only (session of the signed-in account).
  * No innerHTML: everything is built with DOM methods, texts come from locales/*.json via textContent.
  * Settings and PIN: a locked note in Yuvomi. Board: only in this device's browser storage.
@@ -216,7 +216,11 @@ export async function render(container, context) {
   // Column 1: today + tomorrow
   const col1 = el('section', 'wp-col');
   const cToday = el('div', 'wp-card wp-card--today');
-  const hToday = el('div', 'wp-card-head'); hToday.append(el('h2', null, T('today')), plusButton(T('event.add'), false, () => withPin('pinEvent', T('event.new'), openEvent), signal));
+  const hToday = el('div', 'wp-card-head'); // Events that do not fit: says how many, a tap scrolls to them
+  const todayMore = el('button', 'wp-more'); todayMore.type = 'button'; todayMore.hidden = true;
+  const todayMoreText = el('span'); todayMore.append(todayMoreText, icon('chevron', 20));
+  todayMore.addEventListener('click', () => { const next = hiddenToday()[0]; if (!next) return; lToday.scrollTop += next.getBoundingClientRect().top - lToday.getBoundingClientRect().top; next.focus({ preventScroll: true }); }, { signal });
+  hToday.append(el('h2', null, T('today')), todayMore, plusButton(T('event.add'), false, () => withPin('pinEvent', T('event.new'), openEvent), signal));
   const lToday = el('div', 'wp-scroll');
   cToday.append(hToday, lToday);
   const cTomorrow = el('div', 'wp-card wp-card--tm');
@@ -394,6 +398,19 @@ export async function render(container, context) {
   function markOverflow(list) {
     const more = list.scrollHeight - list.clientHeight - list.scrollTop > 4;
     list.classList.toggle('is-clipped', more);
+    if (list === lToday) drawTodayMore();
+  }
+  // Events of today that end below the visible part of the list
+  function hiddenToday() {
+    const end = lToday.getBoundingClientRect().bottom + 4;
+    return [...lToday.querySelectorAll('.wp-ev')].filter((e) => e.getBoundingClientRect().bottom > end);
+  }
+  function drawTodayMore() {
+    const n = hiddenToday().length;
+    todayMore.hidden = !n;
+    if (!n) return;
+    const text = T('event.more', { count: n }); if (todayMoreText.textContent === text) return;
+    todayMoreText.textContent = text; todayMore.setAttribute('aria-label', T('event.moreAria', { count: n }));
   }
   // People as circles in their Yuvomi colour, slightly overlapping; nobody assigned = "F" (family)
   function avatars(who, size) {
@@ -660,7 +677,8 @@ export async function render(container, context) {
         out.push({ name: b.name, key, age: !b.year_unknown && age > 0 ? age : null });
       });
     });
-    return out.sort((x, y) => x.key.localeCompare(y.key) || String(x.name).localeCompare(String(y.name), lang()));
+    // What is still to come first, yesterday last
+    return out.sort((x, y) => (x.key < today) - (y.key < today) || x.key.localeCompare(y.key) || String(x.name).localeCompare(String(y.name), lang()));
   }
   function drawBirthdays() {
     if (!state.ready) { skeleton(lBday, 2); return; }
