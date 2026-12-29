@@ -1,5 +1,5 @@
 /**
- * Wall Planner 0.6.0 – interactive family wall calendar for Yuvomi (MIT)
+ * Wall Planner 0.7.0 – interactive family wall calendar for Yuvomi (MIT)
  * Reads and writes through /api/v1 only (session of the signed-in account).
  * No innerHTML: everything is built with DOM methods, texts come from locales/*.json via textContent.
  * Settings and PIN: a locked note in Yuvomi. Board: only in this device's browser storage.
@@ -48,6 +48,8 @@ const KB_LEAVE_MS = 600;      // wait this long after the last text field before
 const DIALOG_IDLE_MS = 10 * 60_000; // a forgotten dialog closes by itself
 const PIN_TRIES = 5;          // this many wrong attempts, then a short pause
 const PIN_PAUSE_MS = 30_000;
+const SHOP_FREE_MS = 2 * 60_000; // shopping with PIN: once entered, more items can be added for this long
+const SETTINGS_WAIT_MS = 8000; // no answer from Yuvomi for this long counts as not reachable
 const SETTINGS_REFRESH_MS = 5 * 60_000;
 const SETTINGS_CACHE = 'wall-planner.settings.v1'; // last state without the PIN, so the planner looks right even offline
 const SETTINGS_RE = /wall-planner:1 (\{.*\})/;
@@ -57,12 +59,13 @@ const REMIND_CHOICES = ['none', '0', '15', '30', '60', '120', '1440'];
 const DEFAULTS = {
   hidden: [], weather: true, shop: true, birthdays: true, waste: true, board: true, mirror: true,
   taskDays: 7, birthdayDays: 7, remind: '60', night: true, nightFrom: 22, nightTo: 6, nightLevel: 20, shopList: null,
+  pinEvent: false, pinTask: false, pinShop: false, pinBirthday: false, // new entries that need the PIN
 };
 // Foreign or hand-edited values: accept only what is valid
 function cleanSettings(raw) {
   const o = raw && typeof raw === 'object' ? raw : {};
   const out = { ...DEFAULTS, hidden: [] };
-  ['weather', 'shop', 'birthdays', 'waste', 'board', 'mirror', 'night'].forEach((k) => { if (typeof o[k] === 'boolean') out[k] = o[k]; });
+  ['weather', 'shop', 'birthdays', 'waste', 'board', 'mirror', 'night', 'pinEvent', 'pinTask', 'pinShop', 'pinBirthday'].forEach((k) => { if (typeof o[k] === 'boolean') out[k] = o[k]; });
   const int = (k, min, max) => { if (Number.isInteger(o[k]) && o[k] >= min && o[k] <= max) out[k] = o[k]; };
   int('taskDays', 1, 60); int('birthdayDays', 1, 60); int('nightFrom', 0, 23); int('nightTo', 0, 23); int('nightLevel', 0, 255); int('shopList', 1, Number.MAX_SAFE_INTEGER);
   if (REMIND_CHOICES.includes(o.remind)) out.remind = o.remind;
@@ -213,7 +216,7 @@ export async function render(container, context) {
   // Column 1: today + tomorrow
   const col1 = el('section', 'wp-col');
   const cToday = el('div', 'wp-card wp-card--today');
-  const hToday = el('div', 'wp-card-head'); hToday.append(el('h2', null, T('today')), plusButton(T('event.add'), false, () => openEvent(), signal));
+  const hToday = el('div', 'wp-card-head'); hToday.append(el('h2', null, T('today')), plusButton(T('event.add'), false, () => withPin('pinEvent', T('event.new'), openEvent), signal));
   const lToday = el('div', 'wp-scroll');
   cToday.append(hToday, lToday);
   const cTomorrow = el('div', 'wp-card wp-card--tm');
@@ -256,7 +259,7 @@ export async function render(container, context) {
   shotBtn.addEventListener('click', () => openBoard(), { signal });
   cShot.append(hShot, shotBtn);
   const cTasks = el('div', 'wp-card wp-card--grow');
-  const hTasks = el('div', 'wp-card-head'); hTasks.append(el('h2', null, T('tasks.title')), sideSwitch(), plusButton(T('tasks.add'), false, () => openTask(), signal));
+  const hTasks = el('div', 'wp-card-head'); hTasks.append(el('h2', null, T('tasks.title')), sideSwitch(), plusButton(T('tasks.add'), false, () => withPin('pinTask', T('tasks.new'), openTask), signal));
   const lTasks = el('div', 'wp-scroll');
   cTasks.append(hTasks, lTasks);
   col2.append(cShot, cTasks);
@@ -268,13 +271,13 @@ export async function render(container, context) {
   const shopAdd = el('div', 'wp-shop-add');
   const shopLbl = el('label', 'wp-sr', T('shop.add')); shopLbl.htmlFor = 'wp-shop-new';
   const shopInput = el('input', 'wp-shop-input'); shopInput.id = 'wp-shop-new'; shopInput.placeholder = T('shop.placeholder'); shopInput.autocomplete = 'off';
-  shopInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addShopItem(); }, { signal });
-  shopAdd.append(shopLbl, shopInput, plusButton(T('shop.add'), false, () => addShopItem(), signal));
+  shopInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitShopItem(); }, { signal });
+  shopAdd.append(shopLbl, shopInput, plusButton(T('shop.add'), false, () => submitShopItem(), signal));
   const lShop = el('div', 'wp-shop-list');
   cShop.append(hShop, shopAdd, lShop);
   const small = el('div', 'wp-small-row');
   const cBday = el('div', 'wp-card wp-card--small');
-  const hBday = el('div', 'wp-card-head'); hBday.append(el('h2', null, T('bday.title')), plusButton(T('bday.add'), true, () => openBday(), signal));
+  const hBday = el('div', 'wp-card-head'); hBday.append(el('h2', null, T('bday.title')), plusButton(T('bday.add'), true, () => withPin('pinBirthday', T('bday.new'), openBday), signal));
   const lBday = el('div', 'wp-scroll wp-bd-list');
   cBday.append(hBday, lBday);
   const cWaste = el('div', 'wp-card wp-card--small');
@@ -604,6 +607,16 @@ export async function render(container, context) {
       lShop.append(b);
     });
     markOverflow(lShop); fitBirthdays();
+  }
+  // With PIN: the text stays in the field until the PIN was right
+  let shopFreeUntil = 0;
+  function submitShopItem() {
+    if (!shopInput.value.trim()) return;
+    if (Date.now() < shopFreeUntil) { addShopItem(); return; }
+    withPin('pinShop', T('shop.add'), (asked) => {
+      if (asked) { shopFreeUntil = Date.now() + SHOP_FREE_MS; closeModal(); }
+      addShopItem();
+    });
   }
   async function addShopItem() {
     const name = shopInput.value.trim();
@@ -1126,7 +1139,7 @@ export async function render(container, context) {
   /* ---------- Settings: locked note in Yuvomi ----------
      Modules have no storage of their own on the server. The note holds the PIN in plain text at the top and one line with the values below.
      status: 'ok' read, 'none' no note yet, 'denied' no permission, 'error' not reachable */
-  const store = { id: null, status: 'error', pin: '', at: 0, queue: Promise.resolve() };
+  const store = { id: null, status: 'error', pin: '', at: 0, queue: Promise.resolve(), known: !!readLocal(SETTINGS_CACHE) }; // known: the settings were read at least once on this device
   function useSettings(next) {
     const relit = dimmed && (next.nightLevel !== cfg.nightLevel);
     cfg = next;
@@ -1134,9 +1147,11 @@ export async function render(container, context) {
     writeLocal(SETTINGS_CACHE, cfg);
   }
   async function fetchSettings() {
+    let timer = null;
+    const tooLong = new Promise((_, fail) => { timer = later(() => fail(new Error('timeout')), SETTINGS_WAIT_MS); });
     try {
-      const mine = listOf(await api.get('/notes', { signal })).filter((n) => SETTINGS_RE.test(String(n.content || ''))).sort((a, b) => a.id - b.id)[0];
-      store.at = Date.now();
+      const mine = listOf(await Promise.race([api.get('/notes', { signal }), tooLong])).filter((n) => SETTINGS_RE.test(String(n.content || ''))).sort((a, b) => a.id - b.id)[0];
+      store.at = Date.now(); store.known = true;
       if (!mine) { store.id = null; store.pin = ''; store.status = 'none'; useSettings(cleanSettings(null)); return; }
       store.id = mine.id; store.status = 'ok';
       store.pin = (PIN_RE.exec(mine.content) || [])[1] || '';
@@ -1146,7 +1161,7 @@ export async function render(container, context) {
     } catch (err) {
       store.status = err?.status === 403 ? 'denied' : 'error';
       if (store.status === 'denied') store.at = Date.now(); // do not ask again every minute
-    }
+    } finally { stop(timer); }
   }
   const noteText = (pin, data) => `PIN: ${pin}\n\n${T('note.text')}\n\n\`\`\`\nwall-planner:1 ${JSON.stringify(data)}\n\`\`\``;
   // Always writes on top of the freshly read state, so that two tablets do not overwrite each other
@@ -1164,7 +1179,7 @@ export async function render(container, context) {
           store.id = res?.data?.id ?? res?.id ?? null;
         }
       } catch (err) { if (err?.status === 403) throw new Error(T('set.locked')); throw err; }
-      store.pin = code; store.status = 'ok'; store.at = Date.now();
+      store.pin = code; store.status = 'ok'; store.at = Date.now(); shopFreeUntil = 0;
       useSettings(next);
     };
     const p = store.queue.then(run);
@@ -1225,25 +1240,50 @@ export async function render(container, context) {
       try { await saveSettings(() => ({}), code); onSaved(); } catch (err) { first = ''; say(T('notSaved', { error: errorText(err) }), true); }
     });
   }
-  let gearBusy = false;
-  async function openGear() {
-    if (gearBusy) return;
-    gearBusy = true;
+  // Reads the note afresh. false: a read is already running, or something else was opened in the meantime
+  let pinBusy = false;
+  async function readPin() {
+    if (pinBusy) return false;
+    pinBusy = true;
     await fetchSettings();
-    gearBusy = false;
-    if (signal?.aborted) return;
+    pinBusy = false;
+    if (signal?.aborted || modalEl || state.view) return false;
     drawAll();
-    if (store.status === 'denied' || store.status === 'error') { message(T(`set.${store.status}`)); return; }
-    if (!store.pin) { newPin(T('pin.newTitle'), T('pin.newHint'), openSettings); return; }
-    const { body } = pinDialog(T('set.title'), T('pin.enter'), async (code, say) => {
+    return true;
+  }
+  // Why the PIN cannot be checked right now, as a text key
+  const pinProblem = () => (store.status === 'denied' ? 'pin.denied' : store.status === 'error' ? 'pin.error' : store.pin ? '' : 'pin.none');
+  // The PIN is read again for every attempt, so a changed one counts at once. No answer from Yuvomi: stays locked
+  function askPin(title, onOk) {
+    const { dlg, body } = pinDialog(title, T('pin.enter'), async (code, say) => {
       const wait = Math.ceil((pinGuard.until - Date.now()) / 1000);
       if (wait > 0) { say(T('pin.wait', { n: wait }), true); return; }
-      if (code === store.pin) { pinGuard.tries = 0; openSettings(); return; }
+      await fetchSettings();
+      if (signal?.aborted || !dlg.isConnected) return;
+      const problem = pinProblem();
+      if (problem) { say(T(problem), true); return; }
+      if (code === store.pin) { pinGuard.tries = 0; onOk(); return; }
       pinGuard.tries += 1;
       if (pinGuard.tries >= PIN_TRIES) { pinGuard.tries = 0; pinGuard.until = Date.now() + PIN_PAUSE_MS; say(T('pin.wait', { n: PIN_PAUSE_MS / 1000 }), true); return; }
       say(T('pin.wrong'), true);
     });
     body.append(el('div', 'wp-pin-help', T('pin.forgot', { note: T('note.title') })));
+  }
+  // New entries: asks for the PIN if the settings say so, then runs action(true). Without PIN: action(false) at once
+  async function withPin(key, title, action) {
+    if (!cfg[key] && store.known) { action(false); return; }
+    if (!await readPin()) return;
+    // An account that may not read notes and never could has no settings, so nothing is protected
+    if (!cfg[key] && (store.known || store.status === 'denied')) { action(false); return; }
+    const problem = pinProblem();
+    if (problem) { message(T(problem)); return; }
+    askPin(title, () => action(true));
+  }
+  async function openGear() {
+    if (!await readPin()) return;
+    if (store.status === 'denied' || store.status === 'error') { message(T(`set.${store.status}`)); return; }
+    if (!store.pin) { newPin(T('pin.newTitle'), T('pin.newHint'), openSettings); return; }
+    askPin(T('set.title'), openSettings);
   }
   function openSettings() {
     const { dlg, body } = dialog(T('set.title'));
@@ -1308,6 +1348,9 @@ export async function render(container, context) {
     night.sw.addEventListener('change', syncNight, { signal }); syncNight();
 
     part(T('set.pin'), T('set.pinHint', { note: T('note.title') }));
+    const locks = {};
+    [['pinEvent', 'set.pinEvent'], ['pinTask', 'set.pinTask'], ['pinShop', 'set.pinShop'], ['pinBirthday', 'set.pinBirthday']]
+      .forEach(([k, label]) => { locks[k] = toggle(T(label), cfg[k]); });
     const change = el('button', 'wp-btn-sec wp-set-pin', T('pin.change')); change.type = 'button';
     const pinRow = el('div', 'wp-row'); pinRow.append(change); box.append(pinRow);
 
@@ -1322,6 +1365,7 @@ export async function render(container, context) {
         taskDays: Number(taskDays.value), birthdayDays: Number(birthdayDays.value), remind: remind.value,
         shopList: shopList ? Number(shopList.value) : c.shopList,
         night: night.on, nightFrom: Number(nightFrom.value), nightTo: Number(nightTo.value), nightLevel: Number(level.value),
+        pinEvent: locks.pinEvent.on, pinTask: locks.pinTask.on, pinShop: locks.pinShop.on, pinBirthday: locks.pinBirthday.on,
       }));
       closeModal(); message(T('set.saved'), true);
       if (!cfg.board && state.pending?.key === seenKey()) commitPending();

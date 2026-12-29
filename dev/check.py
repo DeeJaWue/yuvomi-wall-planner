@@ -195,6 +195,97 @@ async def main():
         ok('no shopping list yet: says so', 'create one in Yuvomi' in await pg.evaluate('document.querySelector(".wp-msg")?.textContent || ""') and 'create one in Yuvomi' in await pg.evaluate('document.querySelector(".wp-shop-list").innerText'))
         await ctx.close()
 
+        print('— PIN for new entries')
+        locked = [{**note[0], 'content': 'PIN: 1234\n\nwall-planner:1 {"pinEvent":true,"pinTask":true,"pinShop":true,"pinBirthday":true}'}]
+        PLUS = {'event': '.wp-card--today .wp-plus', 'task': '.wp-col--mid .wp-plus', 'birthday': '.wp-card--small .wp-plus'}
+        HINT = 'document.querySelector(".wp-pin-hint")?.textContent || ""'
+        FORM, PAD, MSG = '!!document.querySelector(".wp-dlg--form")', '!!document.querySelector(".wp-dlg--pin")', 'document.querySelector(".wp-msg")?.textContent || ""'
+        ITEMS = '__writes.filter((w) => w[1] === "/shopping/7/items").map((w) => w[2].name)'
+
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        for name, plus in PLUS.items():
+            await pg.click(plus); ok(f'off by default: {name} form opens at once', await ev(FORM)); await pg.click('.wp-x')
+        await settings(pg); await section(pg, 'PIN')
+        names = ('PIN for new events', 'PIN for new tasks', 'PIN for new shopping items', 'PIN for new birthdays')
+        ok('four switches, all off', [await pg.get_attribute(switch(n), 'aria-pressed') for n in names] == ['false'] * 4)
+        await pg.click(switch(names[1])); await pg.click(switch(names[2])); await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(400)
+        cfg = json.loads(re.search(r'wall-planner:1 (\{.*\})', (await ev('__notes.get()'))[0]['content'])[1])
+        ok('each switch is stored on its own', [cfg[k] for k in ('pinEvent', 'pinTask', 'pinShop', 'pinBirthday')] == [False, True, True, False], cfg)
+        await pg.click(PLUS['event']); ok('only what is switched on asks', await ev(FORM)); await pg.click('.wp-x')
+        await pg.click(PLUS['task']); await pg.wait_for_timeout(200); ok('a protected form asks at once after saving', await ev(PAD) and not await ev(FORM))
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=locked); ev = pg.evaluate
+        for name, plus in PLUS.items():
+            await pg.click(plus); await pg.wait_for_timeout(200)
+            before = await ev(PAD) and not await ev(FORM)
+            await pin(pg, '9999'); wrong = 'Wrong' in await ev(HINT) and not await ev(FORM)
+            await pin(pg, '1234'); ok(f'{name}: PIN first, then the form', before and wrong and await ev(FORM), (before, wrong)); await pg.click('.wp-x')
+        await pg.click('[aria-label="Tick off: Wrap the presents"]'); await pg.wait_for_timeout(200)
+        await pg.click('.wp-shop-item >> nth=0'); await pg.wait_for_timeout(200)
+        ok('ticking off never asks', not await ev(PAD) and 'Wrap the presents' not in await ev('document.querySelector(".wp-col--mid").innerText'))
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=locked); ev = pg.evaluate
+        await pg.click('.wp-shop-add .wp-plus'); await pg.wait_for_timeout(200)
+        ok('shopping: nothing typed, no question', not await ev(PAD))
+        await pg.fill('.wp-shop-input', 'Rice'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+        ok('shopping: Enter asks for the PIN', await ev(PAD) and not await ev(ITEMS))
+        await pin(pg, '9999'); await pg.click('.wp-x'); await pg.wait_for_timeout(100)
+        ok('shopping: text stays after cancelling', await pg.input_value('.wp-shop-input') == 'Rice' and not await ev(ITEMS))
+        await pg.click('.wp-shop-add .wp-plus'); await pg.wait_for_timeout(200); asked = await ev(PAD); await pin(pg, '1234')
+        ok('shopping: plus asks too, right PIN adds the item', asked and await ev(ITEMS) == ['Rice'] and not await pg.input_value('.wp-shop-input') and not await ev(PAD), await ev(ITEMS))
+        await pg.clock.run_for(100_000); await pg.fill('.wp-shop-input', 'Salt'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+        ok('shopping: free for 2 minutes', await ev(ITEMS) == ['Rice', 'Salt'] and not await ev(PAD))
+        await pg.click(PLUS['task']); await pg.wait_for_timeout(200); ok('shopping being free does not open tasks', await ev(PAD)); await pg.click('.wp-x')
+        await pg.clock.run_for(25_000); await pg.fill('.wp-shop-input', 'Tea'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+        ok('shopping: asks again after 2 minutes, not prolonged', await ev(PAD) and await ev(ITEMS) == ['Rice', 'Salt'])
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=locked); ev = pg.evaluate
+        await pg.click(PLUS['event']); await pg.wait_for_timeout(200)
+        for _ in range(3):
+            await pin(pg, '9999')
+        await pg.click('.wp-x'); await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(200)
+        for _ in range(2):
+            await pin(pg, '9999')
+        ok('wrong attempts count together with the gear', 'wait' in await ev(HINT), await ev(HINT))
+        await pg.click('.wp-x'); await pg.click(PLUS['task']); await pg.wait_for_timeout(200); await pin(pg, '1234')
+        ok('the pause holds for new entries, even with the right PIN', 'wait' in await ev(HINT) and not await ev(FORM))
+        await pg.clock.run_for(31_000); await pin(pg, '1234'); ok('after the pause the PIN works', await ev(FORM)); await pg.click('.wp-x')
+
+        await ev('__notes.set(__notes.get().map((n) => ({ ...n, content: n.content.replace("PIN: 1234", "PIN: 4321") })))')
+        await pg.click(PLUS['task']); await pg.wait_for_timeout(200); await pin(pg, '1234'); old = await ev(FORM); await pin(pg, '4321')
+        ok('a PIN changed in Yuvomi counts at once', not old and await ev(FORM)); await pg.click('.wp-x')
+        await pg.click(PLUS['task']); await pg.wait_for_timeout(200)
+        await ev('__notes.set(__notes.get().map((n) => ({ ...n, content: n.content.replace("PIN: 4321", "PIN: 5678") })))')
+        await pin(pg, '4321'); old = await ev(FORM); await pin(pg, '5678')
+        ok('also while the pad is open', not old and await ev(FORM)); await pg.click('.wp-x')
+
+        await pg.click(PLUS['task']); await pg.wait_for_timeout(200); await ev('window.__off = true'); await pin(pg, '5678')
+        ok('connection lost while the pad is open: stays locked', 'cannot be checked' in await ev(HINT) and not await ev(FORM)); await pg.click('.wp-x')
+        for name, plus in PLUS.items():
+            await pg.click(plus); await pg.wait_for_timeout(200)
+            ok(f'no connection: {name} stays locked and says why', 'cannot be checked' in await ev(MSG) and not await ev(FORM) and not await ev(PAD))
+        await pg.fill('.wp-shop-input', 'Rice'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+        ok('no connection: shopping stays locked, text stays', await pg.input_value('.wp-shop-input') == 'Rice' and not await ev(ITEMS) and 'cannot be checked' in await ev(MSG))
+        await ev('window.__off = false; window.__delay = 60000'); await pg.click(PLUS['event']); await pg.clock.run_for(9000); await pg.wait_for_timeout(200)
+        ok('Yuvomi does not answer: stays locked and says why', 'cannot be checked' in await ev(MSG) and not await ev(FORM)); await ev('window.__delay = 30')
+        await ev('window.__deny = ["/notes"]'); await pg.click(PLUS['event']); await pg.wait_for_timeout(200)
+        ok('permission for notes taken away: stays locked and says why', 'permission for notes' in await ev(MSG) and not await ev(FORM))
+        await ev('window.__deny = []; __notes.set(__notes.get().map((n) => ({ ...n, content: n.content.replace("PIN: 5678", "PIN: ?") })))'); await pg.click(PLUS['event']); await pg.wait_for_timeout(200)
+        ok('no valid PIN in the note: stays locked and says why', 'No PIN is set' in await ev(MSG) and not await ev(FORM))
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=locked, init='window.__off = true'); ev = pg.evaluate
+        await pg.click(PLUS['event']); await pg.wait_for_timeout(200)
+        ok('settings never read on this device, no connection: locked', 'cannot be checked' in await ev(MSG) and not await ev(FORM))
+        await ctx.close()
+        ctx, pg = await open_page(notes=locked, init='window.__deny = ["/notes"]'); ev = pg.evaluate
+        await pg.click(PLUS['event']); await pg.wait_for_timeout(200)
+        ok('account without permission for notes: form opens as before', await ev(FORM))
+        await ctx.close()
+
         print('— Reminders')
         ctx, pg = await open_page(notes=note); ev = pg.evaluate
         # Yuvomi reminds of the first occurrence of a series only; the planner does not work around that

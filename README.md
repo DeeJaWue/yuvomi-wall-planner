@@ -6,6 +6,12 @@ An interactive family wall calendar for a tablet, as a module for [Yuvomi](https
 
 Yuvomi has its own wall tablet mode, which shows the household and lets you tick off tasks. Wall Planner is for families who also want to add things, manage the shopping list and leave a drawing. If you mainly want a display, use the built-in mode: it needs no extra account and has fewer rights.
 
+## About this project
+
+I am not a developer. I needed a simple wall planner for my family that builds on Yuvomi, so I made this one for us. I am happy to share it 🙂
+
+Bug reports and ideas are welcome, but I can't promise if or when something will be fixed or built.
+
 ## What it does
 
 - Clock, weather, today, tomorrow, tasks, shopping list, birthdays and waste pickups on one screen
@@ -15,6 +21,7 @@ Yuvomi has its own wall tablet mode, which shows the household and lets you tick
 - Drawing board with a pen for each person; a new drawing shows up as a tile until someone taps "Seen"
 - Mirror using the front camera. Nothing is recorded or sent
 - Settings behind a 4-digit PIN: people, tiles, days ahead, default reminder, shopping list, night brightness
+- If you like, the same PIN for new events, tasks, shopping items or birthdays
 - German and English, following the language set in Yuvomi
 
 | Board | Settings |
@@ -72,7 +79,17 @@ You can switch the tablet's account off under Settings → People, so that nobod
 
 Tap the gear. The first time, you choose a PIN; after that it is asked every time.
 
-Yuvomi modules have no storage of their own on the server, so the settings and the PIN are kept in a locked Yuvomi note called "Wall Planner – settings" (in German "Wandplaner – Einstellungen"). Only the account that created it and administrators can change it, but **everyone who can read notes can read the PIN**. It keeps small children out of the settings. It is not a security feature.
+In the section "PIN" you can choose which new entries need the same PIN: events, tasks, shopping items, birthdays. All four are off at first.
+
+- Events, tasks and birthdays: tap the plus, enter the PIN, then the form opens.
+- Shopping: type first, the PIN is asked when you add the item. After that, you can add more items for 2 minutes without it.
+- Ticking off never needs the PIN.
+- After 5 wrong attempts there is a pause of 30 seconds.
+- If the PIN cannot be read from Yuvomi, whatever it protects stays locked.
+
+**The PIN only applies on the Wall Planner.** Whoever opens Yuvomi itself can still add entries there.
+
+Yuvomi modules have no storage of their own on the server, so the settings and the PIN are kept in a locked Yuvomi note called "Wall Planner – settings" (in German "Wandplaner – Einstellungen"). Only the account that created it and administrators can change it, but **everyone who can read notes can read the PIN**. It keeps small children from changing settings or adding entries. It is not a security feature.
 
 Forgot the PIN? Read it in the note, or let an administrator change it there.
 
@@ -99,7 +116,7 @@ Write: `calendar`, `tasks`, `tasks/{id}/status`, `shopping/{id}/items`, `shoppin
 
 ## Questions, bugs, ideas
 
-Please use the [issues](../../issues). This is a spare-time project, so an answer can take a while. How to help: [CONTRIBUTING.md](CONTRIBUTING.md). What changed: [CHANGELOG.md](CHANGELOG.md).
+Please use the [issues](../../issues). How to help: [CONTRIBUTING.md](CONTRIBUTING.md). What changed: [CHANGELOG.md](CHANGELOG.md).
 
 Not affiliated with the Yuvomi project.
 

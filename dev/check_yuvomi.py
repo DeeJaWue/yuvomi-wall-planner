@@ -154,6 +154,21 @@ async def main():
         lid = (await anna.api('GET', '/shopping'))[1]['data'][0]['id']
         items = (await anna.api('GET', f'/shopping/{lid}/items'))[1]['data']
         ok('shopping item ticked off', any(i['name'] == 'Rice' and i['is_checked'] for i in items), items)
+        # PIN for new entries, last because it stays on
+        await tab.click('.wp-nav-gear'); await tab.wait_for_timeout(800); await pin('4321')
+        await tab.click('.wp-set-tab:text-is("PIN")')
+        for name in ('events', 'tasks', 'shopping items', 'birthdays'):
+            await tab.click(f'.wp-row:has(.wp-lbl:text-is("PIN for new {name}")) .wp-switch')
+        await tab.click('.wp-dlg .wp-btn-pri'); await tab.wait_for_timeout(1500)
+        for name, plus in (('event', '.wp-card--today .wp-plus'), ('task', '.wp-col--mid .wp-plus'), ('birthday', '.wp-card--small .wp-plus')):
+            await tab.click(plus); await tab.wait_for_timeout(800); asked = bool(await tab.query_selector('.wp-dlg--pin')) and not await tab.query_selector('.wp-dlg--form')
+            await pin('4321'); ok(f'new {name}: PIN first, then the form', asked and bool(await tab.query_selector('.wp-dlg--form'))); await tab.click('.wp-x')
+        await tab.fill('.wp-shop-input', 'Salt'); await tab.keyboard.press('Enter'); await tab.wait_for_timeout(800)
+        names = lambda: tab.evaluate('document.querySelector(".wp-shop-list").innerText')
+        asked = bool(await tab.query_selector('.wp-dlg--pin')) and 'Salt' not in await names(); await pin('4321'); await tab.wait_for_timeout(800)
+        ok('new shopping item: PIN first, then it is added', asked and 'Salt' in await names(), await names())
+        await tab.fill('.wp-shop-input', 'Tea'); await tab.keyboard.press('Enter'); await tab.wait_for_timeout(1200)
+        ok('the next item needs no PIN', 'Tea' in await names() and not await tab.query_selector('.wp-dlg--pin'))
         await tab.click('.wp-nav-btn >> nth=1'); await tab.wait_for_timeout(1200)
         ok('mirror shows the camera', await tab.evaluate('(() => { const v = document.querySelector(".wp-view video"); return !!v && v.videoWidth > 0; })()')); await tab.keyboard.press('Escape')
         if '--shot' in sys.argv:

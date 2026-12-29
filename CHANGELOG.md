@@ -2,7 +2,7 @@
 
 Versions follow `MAJOR.MINOR.PATCH`. Until 1.0.0, settings or behaviour may still change between minor versions.
 
-## 0.6.0 – unreleased
+## 0.7.0 – unreleased
 
 First public version.
 
@@ -10,5 +10,6 @@ First public version.
 - Tick off with undo, "Who did it?", forms for events, tasks, shopping items and birthdays
 - Drawing board and mirror
 - Settings with a PIN, kept in a locked Yuvomi note
+- The same PIN for new events, tasks, shopping items or birthdays, if you switch it on
 - German and English
 - Landscape tablets and wall panels from 8 inches: two or three columns depending on the room, larger text on large panels, respects enlarged system text

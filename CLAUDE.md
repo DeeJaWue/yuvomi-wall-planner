@@ -79,6 +79,8 @@ wall-planner:1 {"hidden":[3],"weather":true,…}
 
 The note is found by the marker `wall-planner:1`, not by its title. `cleanSettings()` accepts only valid values, so old and hand-edited notes keep working. New settings need a default in `DEFAULTS`; if the meaning of an existing key changes, use a new key. Always write on top of the freshly read note (`saveSettings`), because two tablets may share it. The PIN is readable for everyone who can read notes. That is intended.
 
+`pinEvent`, `pinTask`, `pinShop`, `pinBirthday` say which new entries need the PIN. Everything that creates an entry goes through `withPin()`. It and the gear read the note afresh, before asking and for every attempt; if that fails, the entry stays locked. Ticking off never asks.
+
 In the browser only: `wall-planner.settings.v1` (copy without PIN), `wall-planner.board.v1` (drawing).
 
 ### Reminders
