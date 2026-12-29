@@ -1,0 +1,29 @@
+{
+  "manifestVersion": 1,
+  "id": "wall-planner",
+  "name": "Wall Planner",
+  "version": "0.6.0",
+  "description": "Interactive family wall calendar for a tablet: today and tomorrow, tasks, shopping, birthdays, waste pickups and weather – tick off and add entries, plus a drawing board and a mirror.",
+  "entry": "wall-planner-0-6-0.js",
+  "style": "wall-planner-0-6-0.css",
+  "i18n": { "defaultLocale": "en" },
+  "icon": "tablet",
+  "accent": "#0F766E",
+  "menu": {
+    "show": true,
+    "label": "Wall Planner",
+    "labelKey": "menu",
+    "icon": "tablet",
+    "order": 900
+  },
+  "page": {
+    "composition": "full",
+    "navigation": "standard",
+    "responsive": "standard"
+  },
+  "capabilities": {
+    "permissions": {
+      "module": { "label": "Wall Planner", "labelKey": "module", "icon": "tablet" }
+    }
+  }
+}

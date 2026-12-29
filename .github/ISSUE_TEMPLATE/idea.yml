@@ -1,0 +1,17 @@
+name: Idea
+description: Something the planner should do
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: "English oder Deutsch, beides ist in Ordnung."
+  - type: textarea
+    id: situation
+    attributes:
+      label: Which situation at home would this help with?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could it look or work?

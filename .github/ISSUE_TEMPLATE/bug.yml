@@ -1,0 +1,36 @@
+name: Bug
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "English oder Deutsch, beides ist in Ordnung. Please hide names, addresses and appointments in screenshots."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      placeholder: "1. Tap … 2. …"
+  - type: input
+    id: device
+    attributes:
+      label: Tablet and browser or kiosk app
+      placeholder: "Galaxy Tab A9+, Fully Kiosk 1.58"
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Version of Wall Planner and Yuvomi
+      placeholder: "0.6.0, Yuvomi 2.104.0"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Screenshot or anything else

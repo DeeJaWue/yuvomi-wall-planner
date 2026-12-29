@@ -1,0 +1,14 @@
+# Changelog
+
+Versions follow `MAJOR.MINOR.PATCH`. Until 1.0.0, settings or behaviour may still change between minor versions.
+
+## 0.6.0 – unreleased
+
+First public version.
+
+- Today, tomorrow, tasks, shopping list, birthdays, waste pickups and weather on one screen
+- Tick off with undo, "Who did it?", forms for events, tasks, shopping items and birthdays
+- Drawing board and mirror
+- Settings with a PIN, kept in a locked Yuvomi note
+- German and English
+- Landscape tablets and wall panels from 8 inches: two or three columns depending on the room, larger text on large panels, respects enlarged system text

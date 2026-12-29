@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Wall Planner – test page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>html,body{margin:0;height:100%;font-family:system-ui,sans-serif}#c{height:100vh}</style></head>
+<body><div id="c"></div><script type="module">
+import { ready } from '/i18n.js'; await ready;
+const m = await (await fetch('/m/wall-planner/module.json')).json();
+const css = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: `/m/wall-planner/${m.style}` });
+await new Promise((ok) => { css.onload = ok; document.head.append(css); });
+const { render } = await import(`/m/wall-planner/${m.entry}`);
+const ac = new AbortController(); window.__ac = ac;
+render(document.getElementById('c'), { user: { id: 99 }, page: {}, signal: ac.signal }).then(() => { window.__ready = true; }).catch((e) => { window.__err = String(e.stack); });
+</script></body></html>

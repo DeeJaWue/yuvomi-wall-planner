@@ -1,0 +1,280 @@
+"""Checks the module on the test page, without Yuvomi.
+
+Needs: pip install playwright, and Chrome (path in CHROME, default /usr/bin/google-chrome).
+Run:   python3 dev/check.py            everything
+       python3 dev/check.py --shots    also saves screenshots to dev/shots/
+Exit code 1 if a check fails.
+"""
+import asyncio, json, os, re, sys, threading
+from playwright.async_api import async_playwright
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import serve  # noqa: E402
+
+PORT = 8799
+BASE = f'http://localhost:{PORT}/'
+CHROME = os.environ.get('CHROME', '/usr/bin/google-chrome')
+SHOTS = os.path.join(HERE, 'shots') if '--shots' in sys.argv else None
+NOW = '2026-12-06T08:43:00'
+# CSS pixels the planner gets on landscape tablets and wall panels from 8 inches (physical pixels / density, minus bars).
+# The smaller ones are the room that is left inside a frame, for example in a Home Assistant dashboard.
+SIZES = [(637, 477), (706, 545), (839, 600), (893, 477), (960, 564), (960, 600), (1005, 600), (1024, 640), (1024, 744), (1180, 820),
+         (1280, 752), (1280, 800), (1600, 1067), (1920, 1080)]
+failed = []
+
+
+def ok(name, good, detail=''):
+    print(('ok    ' if good else 'FAIL  ') + name + ('' if good else f'   {detail}'))
+    if not good:
+        failed.append(name)
+
+
+# Everything inside the box, nothing cut off, tap targets at least 44 px (including enlarged ::before areas)
+LAYOUT = r'''(sel) => {
+  const box = document.querySelector(sel); if (!box) return ['missing ' + sel];
+  const r = box.getBoundingClientRect(), bad = [];
+  if (r.left < -.5 || r.top < -.5 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) bad.push('outside the screen');
+  const scroll = '.wp-scroll,.wp-shop-list,.wp-bd-list,.wp-dlg-body,.wp-set-main,.wp-info-note';
+  box.querySelectorAll('*').forEach((e) => {
+    const q = e.getBoundingClientRect(); if (!q.width || !q.height) return;
+    if (e.closest('.wp-probe') || getComputedStyle(e).clip !== 'auto' || e.closest('.is-strip .wp-scroll,.wp-board-grp')) return; // measuring aid, texts for screen readers, lines that may scroll sideways
+    const name = (e.getAttribute('class') || e.tagName) + ' "' + (e.textContent || '').slice(0, 20) + '"';
+    if (q.left < r.left - .5 || q.right > r.right + .5) bad.push('beyond the side: ' + name);
+    if (!e.closest(scroll) && (q.top < r.top - .5 || q.bottom > r.bottom + .5)) bad.push('beyond top/bottom: ' + name);
+    if (e.tagName === 'BUTTON' && e.textContent && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e, '::before').position !== 'absolute') bad.push('text cut: ' + name);
+    if (/^(BUTTON|INPUT|SELECT|TEXTAREA)$/.test(e.tagName)) {
+      const b = getComputedStyle(e, '::before'), a = b.position === 'absolute' && b.content !== 'none';
+      const w = Math.max(q.width, a ? parseFloat(b.width) : 0), h = Math.max(q.height, a ? parseFloat(b.height) : 0);
+      if (w < 43.5 || h < 43.5) bad.push(`small ${Math.round(w)}x${Math.round(h)}: ` + name);
+      if (!(e.textContent.trim() || e.getAttribute('aria-label') || e.labels?.length || e.getAttribute('aria-labelledby') || e.title)) bad.push('no name: ' + name);
+    }
+  });
+  return [...new Set(bad)].slice(0, 6);
+}'''
+
+# Tiles do not cover each other, every list shows something, at least three of the five events of today are visible
+TILES = r'''() => {
+  const bad = [], cards = [...document.querySelectorAll('.wp-card')].filter((c) => c.getClientRects().length).map((c) => [c, c.getBoundingClientRect()]);
+  cards.forEach(([a, p], i) => cards.slice(i + 1).forEach(([b, q]) => { if (p.left < q.right - 1 && q.left < p.right - 1 && p.top < q.bottom - 1 && q.top < p.bottom - 1) bad.push(`${a.className} covers ${b.className}`); }));
+  const seen = (list, item) => { const r = list.getBoundingClientRect(); return [...list.querySelectorAll(item)].filter((x) => { const q = x.getBoundingClientRect(); return q.top >= r.top - 1 && q.bottom <= r.bottom + 6; }).length; };
+  const today = seen(document.querySelector('.wp-card--today .wp-scroll'), '.wp-ev'); if (today < 3) bad.push(`only ${today} events of today visible`);
+  document.querySelectorAll('.wp-shop-list').forEach((l) => { if (l.getClientRects().length && seen(l, '.wp-shop-item') < 1) bad.push('no shopping item visible'); });
+  document.querySelectorAll('.wp-ev-title,.wp-task-title,.wp-tm-title').forEach((t) => { if (t.scrollWidth > t.clientWidth + 1) bad.push('title too wide: ' + t.textContent); });
+  const day = document.querySelector('.wp-day').getBoundingClientRect(), date = document.querySelector('.wp-date').getBoundingClientRect(); if (date.top - day.bottom < 3) bad.push('weekday and date touch');
+  return bad.slice(0, 6);
+}'''
+
+# Text contrast against the nearest solid background, WCAG AA (4.5, large text 3); smallest font
+CONTRAST = r'''() => {
+  const rgb = (c) => (c.match(/[\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map((v) => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+  const mix = (f, b) => { const a = f[3] ?? 1; return [0, 1, 2].map((i) => f[i] * a + b[i] * (1 - a)); };
+  const back = (e) => { const l = []; for (let x = e; x; x = x.parentElement) { const c = rgb(getComputedStyle(x).backgroundColor); if (c.length && c[3] !== 0) { l.push(c); if ((c[3] ?? 1) === 1) break; } } let b = [0, 0, 0]; l.reverse().forEach((c) => { b = mix(c, b); }); return b; };
+  const top = document.querySelector('.wp-dlg') || document.querySelector('.wp'); const bad = []; let min = 99;
+  top.querySelectorAll('*').forEach((e) => {
+    if (![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) || !e.getClientRects().length || e.disabled || e.closest('[disabled],.wp-probe')) return;
+    const s = getComputedStyle(e), size = parseFloat(s.fontSize), b = back(e), f = mix(rgb(s.color), b);
+    const [x, y] = [lum(f), lum(b)].sort((p, q) => q - p), c = (x + .05) / (y + .05); min = Math.min(min, size);
+    if (c < (size >= 24 || (size >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5)) bad.push(e.textContent.slice(0, 20) + ' ' + c.toFixed(2));
+  });
+  return [bad.slice(0, 5), min];
+}'''
+
+
+async def main():
+    srv = serve.server(PORT)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    if SHOTS:
+        os.makedirs(SHOTS, exist_ok=True)
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(executable_path=CHROME, args=['--no-sandbox', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'])
+        errors = []
+
+        async def open_page(size=(1280, 800), query='?lang=en', init=None, notes=None):
+            ctx = await browser.new_context(viewport={'width': size[0], 'height': size[1]}, has_touch=True, permissions=['camera'], locale='en-GB', timezone_id='Europe/Berlin')
+            pg = await ctx.new_page()
+            await pg.clock.install(time=NOW)
+            pg.on('pageerror', lambda e: errors.append(str(e)))
+            if notes:
+                await pg.add_init_script(f'localStorage.getItem("mock.notes") || localStorage.setItem("mock.notes", {json.dumps(json.dumps(notes))})')
+            if init:
+                await pg.add_init_script(init)
+            await pg.goto(BASE + query)
+            await pg.wait_for_function('window.__ready || window.__err')
+            crash = await pg.evaluate('window.__err')
+            if crash:
+                raise SystemExit(crash)
+            await pg.wait_for_timeout(300)
+            return ctx, pg
+
+        async def pin(pg, digits):
+            for d in digits:
+                await pg.click(f'.wp-pin-key:text-is("{d}")')
+            await pg.wait_for_timeout(500)
+
+        async def settings(pg, code='1234'):
+            await pg.click('.wp-nav-gear')
+            await pg.wait_for_timeout(150)
+            await pin(pg, code)
+
+        async def section(pg, name):
+            """Settings on wide screens: open a section. On narrow ones all of them are below each other."""
+            tab = pg.locator(f'.wp-set-tab:text-is("{name}")')
+            if await tab.is_visible():
+                await tab.click()
+
+        def switch(name):
+            return f'.wp-row:has(.wp-lbl:text-is("{name}")) .wp-switch'
+
+        text = 'document.querySelector(".wp").innerText'
+        note = [{'id': 900, 'title': 'Wall Planner – settings', 'locked': True, 'content': 'PIN: 1234\n\nwall-planner:1 {}'}]
+
+        print('— Settings and PIN')
+        ctx, pg = await open_page()
+        ev = pg.evaluate
+        await ev('window.__deny = ["/notes"]')
+        await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(200)
+        ok('no permission for notes is explained', 'permission to write notes' in await ev('document.querySelector(".wp-msg")?.textContent || ""'))
+        await ev('window.__deny = []')
+        await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(200)
+        await pin(pg, '1234'); await pin(pg, '1235')
+        ok('different PINs are refused', 'did not match' in await ev('document.querySelector(".wp-pin-hint").textContent') and not await ev('__notes.get().length'))
+        await pin(pg, '1234'); await pin(pg, '1234'); await pg.wait_for_timeout(300)
+        n = (await ev('__notes.get()'))[0]
+        ok('note is locked, visible to all, PIN readable', n['locked'] is True and n['visibility'] == 'all' and n['content'].startswith('PIN: 1234\n'), n)
+        await pg.click(switch('Cleo')); await pg.click(switch('Tablet (this tablet)')); await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(400)
+        cfg = json.loads(re.search(r'wall-planner:1 (\{.*\})', (await ev('__notes.get()'))[0]['content'])[1])
+        ok('hidden people are stored', sorted(cfg['hidden']) == [3, 99], cfg)
+        await pg.click('.wp-card-head .wp-plus >> nth=0')
+        chips = await ev('[...document.querySelectorAll(".wp-chip")].map((x) => x.textContent)')
+        ok('hidden people cannot be selected', chips == ['Anna', 'Ben', 'Dora'], chips)
+        await pg.click('.wp-x')
+        ok('assigned people stay visible', 'Anna & Cleo' in await ev(text))
+        await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(150)
+        for _ in range(5):
+            await pin(pg, '9999')
+        ok('five wrong PINs: wait', 'wait' in await ev('document.querySelector(".wp-pin-hint").textContent'))
+        await pg.keyboard.press('Escape')
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        await settings(pg)
+        await section(pg, 'Show')
+        for name in ('Weather', 'Shopping', 'Birthdays', 'Waste', 'Board', 'Mirror'):
+            await pg.click(switch(name))
+        await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(400)
+        ok('all tiles off: two columns', await ev('getComputedStyle(document.querySelector(".wp-grid")).gridTemplateColumns.split(" ").length') == 2)
+        await pg.reload(); await pg.wait_for_function('window.__ready'); await pg.wait_for_timeout(300)
+        gets = [x for x in await ev('__gets') if x.startswith(('/weather', '/shopping', '/birthdays', '/waste'))]
+        ok('switched-off tiles load nothing', not gets, gets)
+        await ev('__notes.set([{ id: 900, content: "PIN: 1234\\n\\nwall-planner:1 {broken}" }])')
+        await pg.reload(); await pg.wait_for_function('window.__ready'); await pg.wait_for_timeout(300)
+        ok('damaged note: defaults', await ev('!!document.querySelector(".wp-shop-add").offsetParent'))
+        await ctx.close()
+
+        print('— Everyday use')
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        ok('all texts exist', not await ev('window.__miss'), await ev('window.__miss'))
+        await pg.click('[aria-label="Tick off: Wrap the presents"]'); await pg.wait_for_timeout(150)
+        ok('ticked off, not sent yet', 'Wrap the presents' not in await ev('document.querySelector(".wp-col--mid").innerText') and not await ev('__writes.length'))
+        await pg.click('.wp-toast button'); await pg.wait_for_timeout(200)
+        ok('undo brings it back', 'Wrap the presents' in await ev('document.querySelector(".wp-col--mid").innerText') and not await ev('__writes.length'))
+        await pg.click('[aria-label="Tick off: Wrap the presents"]'); await pg.clock.run_for(9500); await pg.wait_for_timeout(200)
+        ok('sent after the undo time', any(w[0] == 'PATCH' and w[1].startswith('/tasks/12/') for w in await ev('__writes')), await ev('__writes'))
+        await pg.click('[aria-label="Tick off: Empty the dishwasher"]'); await pg.wait_for_timeout(150)
+        ok('several people: asks who did it', await ev('!!document.querySelector(".wp-who-name")'))
+        await pg.keyboard.press('Escape')
+        await pg.fill('.wp-shop-input', 'Rice'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ok('shopping item added', 'Rice' in await ev('document.querySelector(".wp-shop-list").innerText'))
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=note, init='window.__noWeather = window.__noLists = true')
+        ok('no place for the weather set: shows nothing', not await pg.evaluate('document.querySelector(".wp-wx").innerText.trim()'))
+        await pg.fill('.wp-shop-input', 'Rice'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+        ok('no shopping list yet: says so', 'create one in Yuvomi' in await pg.evaluate('document.querySelector(".wp-msg")?.textContent || ""') and 'create one in Yuvomi' in await pg.evaluate('document.querySelector(".wp-shop-list").innerText'))
+        await ctx.close()
+
+        print('— Reminders')
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        # Yuvomi reminds of the first occurrence of a series only; the planner does not work around that
+        for rep, day in ((None, '2026-12-08'), ('weekly', '2026-12-08'), ('yearly', '2026-12-10')):
+            await ev('__writes.length = 0')
+            await pg.click('.wp-card-head .wp-plus >> nth=0'); await pg.fill('.wp-dlg input[type=text]', 'Gym'); await pg.fill('.wp-dlg input[type=date]', day)
+            sel = await pg.query_selector_all('.wp-dlg select')
+            if rep:
+                await sel[0].select_option(rep)
+            await sel[1].select_option('60'); await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(500)
+            got = [w for w in await ev('__writes') if '/reminders' in w[1]]
+            when = [t[:10] for w in got for t in w[2]['remind_ats']]
+            ok(f'{rep or "single event"}: one reminder, for the first date', when == [day], got)
+        ok('no series in the settings note', 'series' not in (await ev('__notes.get()'))[0]['content'])
+        await ctx.close()
+
+        print('— Screen sizes')
+        for size in SIZES:
+            s = f'{size[0]}x{size[1]}'
+            ctx, pg = await open_page(size, '?lang=en' + ('&kiosk=1' if size[1] < 480 else ''), notes=note); ev = pg.evaluate # without kiosk mode the planner is at least 480 high
+
+            async def look(name, sel):
+                await pg.wait_for_timeout(120)
+                bad = await ev(LAYOUT, sel)
+                low, small = await ev(CONTRAST)
+                ok(f'{s} {name}', not bad and not low and small >= 14, (bad, low, small))
+                if SHOTS:
+                    await pg.screenshot(path=os.path.join(SHOTS, f'{s}-{name.replace(" ", "-")}.png'))
+
+            await look('main view', '.wp')
+            ok(f'{s} tiles', not await ev(TILES), await ev(TILES))
+            if await pg.locator('.wp-seg').first.is_visible():
+                await pg.click('.wp-col--mid .wp-seg-btn >> nth=1'); await look('main view with shopping', '.wp')
+                ok(f'{s} switch shows the shopping list', await pg.locator('.wp-shop-add').is_visible() and not await pg.locator('.wp-col--mid').is_visible())
+                await pg.click('.wp-seg-btn[aria-pressed=false]:visible')
+            if await pg.get_attribute('.wp-tm-toggle', 'aria-expanded') == 'false':
+                await pg.click('.wp-tm-toggle'); await look('tomorrow unfolded', '.wp'); await pg.click('.wp-tm-toggle')
+            await pg.click('.wp-card-head .wp-plus >> nth=0'); await look('event form', '.wp-dlg')
+            await pg.fill('.wp-dlg input[type=text]', 'Gym'); await pg.focus('.wp-dlg input[type=text]')
+            await pg.set_viewport_size({'width': size[0], 'height': round(size[1] * .54)}); await pg.wait_for_timeout(250); await look('event form with keyboard', '.wp-dlg')
+            ok(f'{s} active field above the keyboard', await ev('(() => { const r = document.activeElement.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()'))
+            await pg.set_viewport_size({'width': size[0], 'height': size[1]}); await pg.fill('.wp-dlg input[type=text]', ''); await ev('document.activeElement.blur()'); await pg.wait_for_timeout(500)
+            await pg.click('.wp-x')
+            await pg.click('.wp-col >> nth=1 >> .wp-plus >> nth=0'); await look('task form', '.wp-dlg'); await pg.click('.wp-x')
+            await pg.click('.wp-card--small .wp-plus'); await look('birthday form', '.wp-dlg'); await pg.click('.wp-x')
+            await pg.click('.wp-ev >> nth=1'); await look('event details', '.wp-dlg'); await pg.click('.wp-x')
+            await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(150); await look('PIN', '.wp-dlg'); await pin(pg, '1234'); await look('settings', '.wp-dlg')
+            for name in ('Show', 'Content', 'Night', 'PIN'):
+                if await pg.locator('.wp-set-tab').first.is_visible():
+                    await section(pg, name); await look(f'settings {name}', '.wp-dlg')
+            await pg.click('.wp-x')
+            await pg.click('.wp-nav-btn >> nth=0'); await pg.wait_for_timeout(150)
+            cv = await (await pg.query_selector('.wp-view canvas')).bounding_box()
+            await pg.mouse.move(cv['x'] + 80, cv['y'] + 80); await pg.mouse.down(); await pg.mouse.move(cv['x'] + cv['width'] * .6, cv['y'] + cv['height'] * .7, steps=12); await pg.mouse.up()
+            await look('board', '.wp-view')
+            reach = await ev('''[...document.querySelectorAll('.wp-board-btn, .wp-board-close')].filter((b) => { const q = b.getBoundingClientRect(); return document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2)?.closest('button') !== b; }).map((b) => b.getAttribute('aria-label') || b.textContent)''')
+            ok(f'{s} board: every tool and "Close" in reach', not reach, reach)
+            await pg.click('.wp-board-close'); await pg.wait_for_timeout(250); await look('new drawing tile', '.wp')
+            await pg.click('.wp-nav-btn >> nth=1'); await pg.wait_for_timeout(500); await look('mirror', '.wp-view')
+            await ctx.close()
+
+        print('— Larger text')
+        for size in ((706, 545), (893, 477), (1024, 744), (1280, 800), (1920, 1080)):
+            for pct in (130, 150):
+                ctx, pg = await open_page(size, '?lang=en&kiosk=1', notes=note, init=f'new MutationObserver((_, o) => {{ if (document.documentElement) {{ document.documentElement.style.fontSize = "{pct}%"; o.disconnect(); }} }}).observe(document, {{ childList: true }})'); ev = pg.evaluate
+                bad = await ev(LAYOUT, '.wp') + [x for x in await ev(TILES) if 'events of today' not in x]
+                ok(f'{size[0]}x{size[1]} {pct} % main view', not bad, bad)
+                await pg.click('.wp-card-head .wp-plus >> nth=0'); await pg.wait_for_timeout(150)
+                ok(f'{size[0]}x{size[1]} {pct} % event form', not await ev(LAYOUT, '.wp-dlg'), await ev(LAYOUT, '.wp-dlg'))
+                if SHOTS:
+                    await pg.click('.wp-x'); await pg.screenshot(path=os.path.join(SHOTS, f'{size[0]}x{size[1]}-text-{pct}.png'))
+                await ctx.close()
+
+        print('— Languages')
+        ctx, pg = await open_page((960, 564), '?lang=de'); ok('German main view, 8 inches', not await pg.evaluate(LAYOUT, '.wp') + await pg.evaluate(TILES), await pg.evaluate(LAYOUT, '.wp') + await pg.evaluate(TILES)); ok('all German texts exist', not await pg.evaluate('window.__miss')); await ctx.close()
+        ctx, pg = await open_page((960, 564), '?lang=en&clock=12h&region=en-US'); ok('12-hour clock, 8 inches', not await pg.evaluate(LAYOUT, '.wp'), await pg.evaluate(LAYOUT, '.wp')); await ctx.close()
+        ok('no script errors', not errors, errors)
+        await browser.close()
+    srv.shutdown()
+    print(f'\n{len(failed)} failed' if failed else '\nAll checks passed')
+    sys.exit(1 if failed else 0)
+
+asyncio.run(main())

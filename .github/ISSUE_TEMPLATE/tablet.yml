@@ -1,0 +1,22 @@
+name: My tablet
+description: Tell us how the planner looks on your tablet or wall panel
+labels: [tablet]
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Tablet or panel, and browser or kiosk app
+    validations:
+      required: true
+  - type: dropdown
+    id: result
+    attributes:
+      label: Does it fit?
+      options: [Everything fits, Small problems, Not usable]
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: What did you notice? A screenshot helps
+      description: Please hide names, addresses and appointments.
