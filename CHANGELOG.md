@@ -2,7 +2,7 @@
 
 Versions follow `MAJOR.MINOR.PATCH`. Until 1.0.0, settings or behaviour may still change between minor versions.
 
-## 0.7.1 – unreleased
+## 0.7.1 – 2026-12-29
 
 First public version.
 
