@@ -17,6 +17,21 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      # Android tablets show Roboto. Without this the runner falls back to a much wider font and the layout checks fail.
+      - name: Use Roboto as system font
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q fonts-roboto-unhinted
+          mkdir -p ~/.config/fontconfig
+          cat > ~/.config/fontconfig/fonts.conf <<'EOF'
+          <?xml version="1.0"?>
+          <!DOCTYPE fontconfig SYSTEM "fonts.dtd">
+          <fontconfig>
+            <match target="pattern"><test name="family"><string>system-ui</string></test><edit name="family" mode="assign" binding="strong"><string>Roboto</string></edit></match>
+            <match target="pattern"><test name="family"><string>sans-serif</string></test><edit name="family" mode="assign" binding="strong"><string>Roboto</string></edit></match>
+          </fontconfig>
+          EOF
+          fc-match system-ui | grep Roboto
       - run: pip install playwright
       - run: python3 dev/lint.py
       - run: python3 dev/check.py
