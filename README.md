@@ -1,16 +1,20 @@
 # Wall Planner for Yuvomi
 
+**English** · [Deutsch](README.de.md)
+
 An interactive family wall calendar for a tablet, as a module for [Yuvomi](https://github.com/ulsklyc/yuvomi). In German Yuvomi it is called **Wandplaner**.
+
+## About this project
+
+**I had this module made for my own family and for exactly what we need at home.** I am not a developer: I describe what we need, and Claude, an AI by Anthropic, writes the code. I share it because it may be useful to others too 🙂
+
+- It is made for our everyday life. It may not fit yours.
+- Bug reports and suggestions are welcome.
+- I can't promise that I will find the time to work on them, or that anything will be fixed or built.
 
 ![Main view with today, tomorrow, tasks, shopping list, birthdays and waste pickups](docs/main.png)
 
 Yuvomi has its own wall tablet mode, which shows the household and lets you tick off tasks. Wall Planner is for families who also want to add things, manage the shopping list and leave a drawing. If you mainly want a display, use the built-in mode: it needs no extra account and has fewer rights.
-
-## About this project
-
-I am not a developer. I needed a simple wall planner for my family that builds on Yuvomi, so I made this one for us. I am happy to share it 🙂
-
-Bug reports and ideas are welcome, but I can't promise if or when something will be fixed or built.
 
 ## What it does
 

@@ -30,6 +30,18 @@ en, de = json.loads(read(MOD, 'locales', 'en.json')), json.loads(read(MOD, 'loca
 ok(set(en) == set(de), f'texts missing in one language: {sorted(set(en) ^ set(de))}')
 for k in set(en) & set(de):
     ok(set(re.findall(r'{{(\w+)}}', en[k])) == set(re.findall(r'{{(\w+)}}', de[k])), f'placeholders differ: {k}')
+
+
+def shape(text):
+    """What both README versions must share: headings, pictures, links, table rows, list items, paragraphs."""
+    links = [x for x in re.findall(r'\]\(([^)]+)\)', text) if not x.startswith('#') and x not in ('README.md', 'README.de.md')]
+    kinds = [re.match(r'#+ |\||- |!\[|', line)[0].strip() for line in text.splitlines() if line.strip()]
+    return kinds, links
+
+
+readme, readme_de = read(ROOT, 'README.md'), read(ROOT, 'README.de.md')
+ok(shape(readme) == shape(readme_de), 'README.md and README.de.md differ in structure or links: change both together')
+ok('](README.de.md)' in readme[:200] and '](README.md)' in readme_de[:200], 'the README versions must link to each other at the top')
 imports = set(re.findall(r"from '([^']+)'", js)) | set(re.findall(r"import\('([^']+)'", js))
 ok(imports <= {'/api.js', '/i18n.js', '/utils/html.js'}, f'imports not allowed: {imports}')
 code = re.sub(r'/\*.*?\*/|(?<!:)//[^\n]*', '', js, flags=re.S)

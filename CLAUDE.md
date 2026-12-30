@@ -4,7 +4,7 @@ Third-party module for [Yuvomi](https://github.com/ulsklyc/yuvomi): an interacti
 
 ## Who decides
 
-- Talk to the maintainer in German, short and without jargon. Issues, commits, code comments and documentation are in English; answer an issue in the language it was written in.
+- Talk to the maintainer in German, short and without jargon. Issues, commits, code comments and documentation are in English, the README also in German; answer an issue in the language it was written in.
 - Never without his explicit okay in the current conversation: merging, releasing, tagging, deleting, changing repository settings, posting a comment, closing an issue.
 - Ideas are only collected (as issues with the label `idea-accepted` or `later`). Build something only when he says so.
 - Say what was checked and what was not. "Works on the test page" is not "works on a tablet".
@@ -26,6 +26,7 @@ This repository is public. No real names, addresses, host names, tokens or appoi
 | `wall-planner/` | everything that gets installed, nothing else. The only `module.json` in the repository |
 | `wall-planner/wall-planner-X-Y-Z.js`, `.css` | code; the version in the name keeps browsers from using an old copy |
 | `wall-planner/locales/en.json`, `de.json` | every visible text, same keys and placeholders in both |
+| `README.md`, `README.de.md` | the same text in English (default) and German. **Always change both in the same commit**; `lint.py` compares their structure, not their meaning |
 | `dev/serve.py` | test page with invented data: `http://localhost:8766/?lang=en` |
 | `dev/api.js`, `dev/i18n.js` | stand-ins for the Yuvomi files of the same name |
 | `dev/lint.py` | quick checks without a browser |
