@@ -2,12 +2,13 @@
 
 Versions follow `MAJOR.MINOR.PATCH`. Until 1.0.0, settings or behaviour may still change between minor versions.
 
-## 0.7.1 – 2026-12-30
+## 0.8.0 – unreleased
 
 First public version.
 
 - Today, tomorrow, tasks, shopping list, birthdays, waste pickups and weather on one screen
 - Tick off with undo, "Who did it?", forms for events, tasks, shopping items and birthdays
+- Suggestions while typing a shopping item: earlier items, added with a tap in the same category as last time
 - Drawing board and mirror
 - Settings with a PIN, kept in a locked Yuvomi note
 - The same PIN for new events, tasks, shopping items or birthdays, if you switch it on

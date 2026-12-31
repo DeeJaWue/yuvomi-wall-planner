@@ -64,6 +64,7 @@
   "shop.title": "Einkauf",
   "shop.add": "Artikel hinzufügen",
   "shop.placeholder": "Artikel hinzufügen …",
+  "shop.hints": "Schon einmal eingetragen",
   "shop.open_one": "{{count}} offen",
   "shop.open_other": "{{count}} offen",
   "shop.empty": "Alles eingekauft",

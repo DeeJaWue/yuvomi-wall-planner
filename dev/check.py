@@ -35,7 +35,7 @@ LAYOUT = r'''(sel) => {
   const box = document.querySelector(sel); if (!box) return ['missing ' + sel];
   const r = box.getBoundingClientRect(), bad = [];
   if (r.left < -.5 || r.top < -.5 || r.right > innerWidth + .5 || r.bottom > innerHeight + .5) bad.push('outside the screen');
-  const scroll = '.wp-scroll,.wp-shop-list,.wp-bd-list,.wp-dlg-body,.wp-set-main,.wp-info-note';
+  const scroll = '.wp-scroll,.wp-shop-list,.wp-shop-hints,.wp-bd-list,.wp-dlg-body,.wp-set-main,.wp-info-note';
   box.querySelectorAll('*').forEach((e) => {
     const q = e.getBoundingClientRect(); if (!q.width || !q.height) return;
     if (e.closest('.wp-probe') || getComputedStyle(e).clip !== 'auto' || e.closest('.is-strip .wp-scroll,.wp-board-grp')) return; // measuring aid, texts for screen readers, lines that may scroll sideways
@@ -94,6 +94,18 @@ CONTRAST = r'''() => {
     if (c < (size >= 24 || (size >= 18.66 && +s.fontWeight >= 700) ? 3 : 4.5)) bad.push(e.textContent.slice(0, 20) + ' ' + c.toFixed(2));
   });
   return [bad.slice(0, 5), min];
+}'''
+
+
+# Suggestions: below the field, field and at least three of them visible and in reach
+HINTS = r'''() => {
+  const f = document.querySelector('.wp-shop-input').getBoundingClientRect(), l = document.querySelector('.wp-shop-hints'), r = l.getBoundingClientRect(), bad = [];
+  if (l.hidden) return ['no suggestions'];
+  if (f.top < 0 || f.bottom > innerHeight) bad.push('field not visible');
+  if (r.top < f.bottom || r.bottom > innerHeight) bad.push(`list from ${r.top} to ${r.bottom}, field ends at ${f.bottom}, visible ${innerHeight}`);
+  const seen = [...l.children].filter((b) => { const q = b.getBoundingClientRect(); return q.bottom <= r.bottom + 1 && document.elementFromPoint(q.left + q.width / 2, q.top + q.height / 2) === b; }).length;
+  if (seen < 3) bad.push(`only ${seen} in reach`);
+  return bad;
 }'''
 
 
@@ -221,6 +233,37 @@ async def main():
         ok('"more" leads to the last event and then disappears', before.startswith('+') and not await pg.locator('.wp-more').is_visible() and not await ev(MORE), before)
         await ctx.close()
 
+        print('— Shopping suggestions')
+        SENT = '__writes.filter((w) => w[1] === "/shopping/7/items").map((w) => w[2])'
+        NAMES = '[...document.querySelectorAll(".wp-shop-hint")].map((b) => b.textContent)'
+        FIELD = 'document.activeElement === document.querySelector(".wp-shop-input")'
+
+        async def type_item(t):
+            await pg.click('.wp-shop-input'); await pg.fill('.wp-shop-input', ''); await pg.keyboard.type(t); await pg.wait_for_timeout(450)
+
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        await type_item('mi'); ok('first letters: earlier items, newest first', await ev(NAMES) == ['Milk', 'Mineral water'], await ev(NAMES))
+        await pg.tap('.wp-shop-hint >> nth=0'); await pg.wait_for_timeout(300)
+        ok('a tap adds it at once, with its category and without the quantity', await ev(SENT) == [{'name': 'Milk', 'category': 'Dairy'}], await ev(SENT))
+        ok('then field empty and still active, suggestions gone', not await pg.input_value('.wp-shop-input') and await ev(FIELD) and not await ev(NAMES))
+        await ev('__writes.length = 0'); await type_item('milk'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ok('typed in full: gets the category too', await ev(SENT) == [{'name': 'milk', 'category': 'Dairy'}], await ev(SENT))
+        await ev('__writes.length = 0'); await pg.fill('.wp-shop-input', 'Mustard'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
+        ok('Enter before the suggestions arrive: category as well, no late list', await ev(SENT) == [{'name': 'Mustard', 'category': 'Pantry'}] and not await ev(NAMES), await ev(SENT))
+        await ev('__writes.length = 0'); await type_item('Mi'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ok('Enter without choosing: adds only what was typed', await ev(SENT) == [{'name': 'Mi'}], await ev(SENT))
+        await ev('__writes.length = 0'); await type_item('Mu'); await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('ArrowDown'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ok('keyboard: arrows and Enter choose', await ev(SENT) == [{'name': 'Muesli', 'category': 'Pantry'}], await ev(SENT))
+        await ev('__writes.length = 0'); await type_item('Marm'); await pg.tap('.wp-shop-hint'); await pg.wait_for_timeout(400)
+        ok('category was deleted: added without it', await ev(SENT) == [{'name': 'Marmalade', 'category': 'Gone'}, {'name': 'Marmalade'}] and 'Marmalade' in await ev('document.querySelector(".wp-shop-list").innerText') and not await pg.input_value('.wp-shop-input'), await ev(SENT))
+        await type_item('M'); shown = len(await ev(NAMES)); await pg.keyboard.press('Escape'); gone = not await ev(NAMES)
+        await type_item('M'); await pg.click('.wp-clock'); await pg.wait_for_timeout(100)
+        ok('Esc and tapping elsewhere close them', shown == 8 and gone and not await ev(NAMES), shown)
+        await type_item('xyz'); ok('nothing known: no list', not await pg.locator('.wp-shop-hints').is_visible())
+        await ev('window.__deny = ["/shopping/suggestions"]; __writes.length = 0'); await type_item('Milk'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+        ok('suggestions fail: adding still works', await ev(SENT) == [{'name': 'Milk'}], await ev(SENT))
+        await ctx.close()
+
         print('— PIN for new entries')
         locked = [{**note[0], 'content': 'PIN: 1234\n\nwall-planner:1 {"pinEvent":true,"pinTask":true,"pinShop":true,"pinBirthday":true}'}]
         PLUS = {'event': '.wp-card--today .wp-plus', 'task': '.wp-col--mid .wp-plus', 'birthday': '.wp-card--small .wp-plus'}
@@ -263,9 +306,14 @@ async def main():
         ok('shopping: plus asks too, right PIN adds the item', asked and await ev(ITEMS) == ['Rice'] and not await pg.input_value('.wp-shop-input') and not await ev(PAD), await ev(ITEMS))
         await pg.clock.run_for(100_000); await pg.fill('.wp-shop-input', 'Salt'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
         ok('shopping: free for 2 minutes', await ev(ITEMS) == ['Rice', 'Salt'] and not await ev(PAD))
+        await pg.click('.wp-shop-input'); await pg.keyboard.type('mi'); await pg.wait_for_timeout(400); await pg.tap('.wp-shop-hint'); await pg.wait_for_timeout(200)
+        ok('shopping: a suggestion is free for 2 minutes too', await ev(ITEMS) == ['Rice', 'Salt', 'Milk'] and not await ev(PAD), await ev(ITEMS))
         await pg.click(PLUS['task']); await pg.wait_for_timeout(200); ok('shopping being free does not open tasks', await ev(PAD)); await pg.click('.wp-x')
         await pg.clock.run_for(25_000); await pg.fill('.wp-shop-input', 'Tea'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
-        ok('shopping: asks again after 2 minutes, not prolonged', await ev(PAD) and await ev(ITEMS) == ['Rice', 'Salt'])
+        ok('shopping: asks again after 2 minutes, not prolonged', await ev(PAD) and await ev(ITEMS) == ['Rice', 'Salt', 'Milk'])
+        await pg.click('.wp-x'); await pg.fill('.wp-shop-input', ''); await pg.click('.wp-shop-input'); await pg.keyboard.type('mo'); await pg.wait_for_timeout(400); await pg.tap('.wp-shop-hint'); await pg.wait_for_timeout(200)
+        asked = await ev(PAD) and 'Mozzarella' not in await ev(ITEMS); await pin(pg, '1234')
+        ok('shopping: a suggestion asks for the PIN, then keeps its category', asked and (await ev('__writes.filter((w) => w[1] === "/shopping/7/items").at(-1)[2]')) == {'name': 'Mozzarella', 'category': 'Dairy'}, await ev(ITEMS))
         await ctx.close()
 
         ctx, pg = await open_page(notes=locked); ev = pg.evaluate
@@ -345,6 +393,19 @@ async def main():
             ok(f'{s} titles of today start on one line, headings of the columns too', not await ev(LINES), await ev(LINES))
             ok(f'{s} events that do not fit are counted', not await ev(MORE), await ev(MORE))
             ok(f'{s} tiles', not await ev(TILES), await ev(TILES))
+            seg = await pg.locator('.wp-seg').first.is_visible()
+            if seg:
+                await pg.click('.wp-col--mid .wp-seg-btn >> nth=1')
+            await pg.tap('.wp-shop-input'); await pg.keyboard.type('m'); await pg.wait_for_timeout(450); await look('shopping suggestions', '.wp')
+            ok(f'{s} suggestions in reach', not await ev(HINTS), await ev(HINTS))
+            await pg.set_viewport_size({'width': size[0], 'height': round(size[1] * .54)}); await pg.wait_for_timeout(250)
+            ok(f'{s} suggestions in reach with keyboard', not await ev(HINTS), await ev(HINTS))
+            if SHOTS:
+                await pg.screenshot(path=os.path.join(SHOTS, f'{s}-shopping-suggestions-with-keyboard.png'))
+            await pg.set_viewport_size({'width': size[0], 'height': size[1]}); await pg.fill('.wp-shop-input', ''); await ev('document.activeElement.blur()'); await pg.wait_for_timeout(500)
+            ok(f'{s} afterwards everything is back in place', await ev('!document.querySelector(".wp-grid").style.transform && document.querySelector(".wp-shop-hints").hidden'))
+            if seg:
+                await pg.click('.wp-seg-btn[aria-pressed=false]:visible')
             if await pg.locator('.wp-seg').first.is_visible():
                 await pg.click('.wp-col--mid .wp-seg-btn >> nth=1'); await look('main view with shopping', '.wp')
                 ok(f'{s} switch shows the shopping list', await pg.locator('.wp-shop-add').is_visible() and not await pg.locator('.wp-col--mid').is_visible())

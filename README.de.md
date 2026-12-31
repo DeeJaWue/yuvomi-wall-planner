@@ -28,6 +28,7 @@ Ob und wie Yuvomi etwas davon übernimmt, entscheidet allein dessen Entwickler.
 - Uhr, Wetter, heute, morgen, Aufgaben, Einkaufsliste, Geburtstage und Müllabfuhr auf einem Bildschirm
 - Aufgaben und Einkäufe abhaken, 8 Sekunden lang rückgängig zu machen. Ist unklar, wer eine Aufgabe erledigt hat, fragt er nach
 - Termine, Aufgaben, Einkäufe und Geburtstage eintragen
+- Beim Eintippen eines Einkaufs schlägt er vor, was ihr schon einmal eingetragen habt. Antippen fügt es hinzu, in derselben Kategorie wie beim letzten Mal
 - Für jeden neuen Termin eine Erinnerung setzen ([Grenzen bei wiederkehrenden Terminen](#erinnerungen))
 - Tafel mit einem Stift für jede Person; eine neue Zeichnung erscheint als Kachel, bis jemand auf „Gesehen“ tippt
 - Spiegel über die Frontkamera. Nichts wird aufgenommen oder gesendet
@@ -122,7 +123,7 @@ Lösche das Modul in den Einstellungen von Yuvomi oder den Ordner `modules/wall-
 
 ## Verwendete Schnittstellen von Yuvomi
 
-Lesen: `dashboard`, `calendar`, `tasks`, `shopping`, `birthdays`, `waste/occurrences`, `weather`, `notes`.
+Lesen: `dashboard`, `calendar`, `tasks`, `shopping`, `shopping/suggestions`, `birthdays`, `waste/occurrences`, `weather`, `notes`.
 Schreiben: `calendar`, `tasks`, `tasks/{id}/status`, `shopping/{id}/items`, `shopping/items/{id}`, `birthdays`, `reminders`, `notes`.
 
 ## Fragen, Fehler, Ideen

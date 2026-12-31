@@ -27,7 +27,7 @@ body:
     id: versions
     attributes:
       label: Version of Wall Planner and Yuvomi
-      placeholder: "0.7.1, Yuvomi 2.104.0"
+      placeholder: "0.8.0, Yuvomi 2.104.0"
     validations:
       required: true
   - type: textarea

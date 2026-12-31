@@ -28,6 +28,7 @@ Whether and how Yuvomi takes over any of this is entirely up to its maintainer.
 - Clock, weather, today, tomorrow, tasks, shopping list, birthdays and waste pickups on one screen
 - Tick off tasks and shopping items, with 8 seconds to undo. If it is not clear who did a task, it asks
 - Add events, tasks, shopping items and birthdays
+- While you type a shopping item, it suggests what you have added before. A tap adds it, in the same category as last time
 - Set a reminder for each new event ([limits for repeating events](#reminders))
 - Drawing board with a pen for each person; a new drawing shows up as a tile until someone taps "Seen"
 - Mirror using the front camera. Nothing is recorded or sent
@@ -122,7 +123,7 @@ Delete the module in Yuvomi's settings, or the folder `modules/wall-planner` if 
 
 ## Yuvomi API used
 
-Read: `dashboard`, `calendar`, `tasks`, `shopping`, `birthdays`, `waste/occurrences`, `weather`, `notes`.
+Read: `dashboard`, `calendar`, `tasks`, `shopping`, `shopping/suggestions`, `birthdays`, `waste/occurrences`, `weather`, `notes`.
 Write: `calendar`, `tasks`, `tasks/{id}/status`, `shopping/{id}/items`, `shopping/items/{id}`, `birthdays`, `reminders`, `notes`.
 
 ## Questions, bugs, ideas

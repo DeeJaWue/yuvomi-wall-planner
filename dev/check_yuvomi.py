@@ -147,7 +147,15 @@ async def main():
         ok('birthday with unknown year', len(bd) == 1 and bool(bd[0]['year_unknown']) and 'Aunt Rosa' in await tab.evaluate('document.querySelector(".wp-bd-list").innerText'), bd)
         await tab.fill('.wp-shop-input', 'Rice'); await tab.keyboard.press('Enter'); await tab.wait_for_timeout(1200)
         ok('shopping item added', 'Rice' in await tab.evaluate('document.querySelector(".wp-shop-list").innerText'))
-        await tab.click('.wp-shop-item'); await tab.click('[aria-label="Tick off: Water the plants"]'); await tab.wait_for_timeout(300); await tab.click('.wp-who-name:text-is("Ben")')
+        lid = (await anna.api('GET', '/shopping'))[1]['data'][0]['id']
+        cats = [c['name'] for c in (await anna.api('GET', f'/shopping/{lid}/items'))[1]['categories']]; dairy = next((c for c in cats if c == 'Milchprodukte'), cats[0])
+        r = await anna.api('POST', f'/shopping/{lid}/items', {'name': 'Milk', 'category': dairy, 'quantity': '2 l'})
+        await anna.api('PATCH', f'/shopping/items/{r[1]["data"]["id"]}', {'is_checked': True})
+        await tab.click('.wp-shop-input'); await tab.keyboard.type('mi'); await tab.wait_for_selector('.wp-shop-hint', timeout=5000); await tab.tap('.wp-shop-hint'); await tab.wait_for_timeout(1200)
+        await tab.fill('.wp-shop-input', 'milk'); await tab.keyboard.press('Enter'); await tab.wait_for_timeout(1200)
+        got = [(i['name'], i['category'], i['quantity']) for i in (await anna.api('GET', f'/shopping/{lid}/items'))[1]['data'] if i['name'].lower() == 'milk' and not i['is_checked']]
+        ok('suggestion from an earlier item, same category, tapped and typed', sorted(got) == [('Milk', dairy, None), ('milk', dairy, None)] and dairy != 'Sonstiges', (got, cats))
+        await tab.click('.wp-shop-item:has-text("Rice")'); await tab.click('[aria-label="Tick off: Water the plants"]'); await tab.wait_for_timeout(300); await tab.click('.wp-who-name:text-is("Ben")')
         await tab.wait_for_timeout(9500)
         task = [t for t in (await anna.api('GET', '/tasks?status=done'))[1]['data'] if t['title'] == 'Water the plants']
         ok('task done by the chosen person', bool(task) and task[0]['status'] == 'done', task)

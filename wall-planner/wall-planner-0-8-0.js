@@ -1,5 +1,5 @@
 /**
- * Wall Planner 0.7.1 – interactive family wall calendar for Yuvomi (MIT)
+ * Wall Planner 0.8.0 – interactive family wall calendar for Yuvomi (MIT)
  * Reads and writes through /api/v1 only (session of the signed-in account).
  * No innerHTML: everything is built with DOM methods, texts come from locales/*.json via textContent.
  * Settings and PIN: a locked note in Yuvomi. Board: only in this device's browser storage.
@@ -48,6 +48,7 @@ const KB_LEAVE_MS = 600;      // wait this long after the last text field before
 const DIALOG_IDLE_MS = 10 * 60_000; // a forgotten dialog closes by itself
 const PIN_TRIES = 5;          // this many wrong attempts, then a short pause
 const PIN_PAUSE_MS = 30_000;
+const SUGGEST_WAIT_MS = 200;  // shopping: suggestions are fetched after this pause while typing
 const SHOP_FREE_MS = 2 * 60_000; // shopping with PIN: once entered, more items can be added for this long
 const SETTINGS_WAIT_MS = 8000; // no answer from Yuvomi for this long counts as not reachable
 const SETTINGS_REFRESH_MS = 5 * 60_000;
@@ -275,8 +276,13 @@ export async function render(container, context) {
   const shopAdd = el('div', 'wp-shop-add');
   const shopLbl = el('label', 'wp-sr', T('shop.add')); shopLbl.htmlFor = 'wp-shop-new';
   const shopInput = el('input', 'wp-shop-input'); shopInput.id = 'wp-shop-new'; shopInput.placeholder = T('shop.placeholder'); shopInput.autocomplete = 'off';
-  shopInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitShopItem(); }, { signal });
-  shopAdd.append(shopLbl, shopInput, plusButton(T('shop.add'), false, () => submitShopItem(), signal));
+  const shopHints = el('div', 'wp-shop-hints'); shopHints.id = 'wp-shop-hints'; shopHints.hidden = true; shopHints.setAttribute('role', 'listbox'); shopHints.setAttribute('aria-label', T('shop.hints'));
+  [['role', 'combobox'], ['aria-autocomplete', 'list'], ['aria-expanded', 'false'], ['aria-controls', shopHints.id]].forEach(([k, v]) => shopInput.setAttribute(k, v));
+  shopInput.addEventListener('input', askHints, { signal });
+  shopInput.addEventListener('keydown', shopKey, { signal });
+  shopInput.addEventListener('blur', () => hideHints(), { signal });
+  shopHints.addEventListener('mousedown', (e) => e.preventDefault(), { signal }); // keeps the field active and the keyboard open
+  shopAdd.append(shopLbl, shopInput, plusButton(T('shop.add'), false, () => submitShopItem(), signal), shopHints);
   const lShop = el('div', 'wp-shop-list');
   cShop.append(hShop, shopAdd, lShop);
   const small = el('div', 'wp-small-row');
@@ -625,9 +631,72 @@ export async function render(container, context) {
     });
     markOverflow(lShop); fitBirthdays();
   }
+  /* Suggestions: earlier items that begin with the typed text, newest first. Yuvomi knows them with their category.
+     A tap adds the item at once. */
+  let hints = []; // last answer of Yuvomi: { name, category, quantity }
+  let hintTimer = null;
+  let hintAsk = 0; // only the answer to the latest question counts
+  const fetchHints = async (text) => listOf(await api.get(`/shopping/suggestions?q=${encodeURIComponent(text)}`, { signal })).filter((h) => h && typeof h.name === 'string' && h.name.trim());
+  function askHints() {
+    if (hintTimer) stop(hintTimer);
+    const ask = hintAsk += 1; const text = shopInput.value.trim();
+    if (!text) { hideHints(); return; }
+    hintTimer = later(async () => {
+      hintTimer = null;
+      let found = [];
+      try { found = await fetchHints(text); } catch { /* typing works without suggestions */ }
+      if (ask !== hintAsk || signal?.aborted || document.activeElement !== shopInput) return;
+      hints = found; drawHints();
+    }, SUGGEST_WAIT_MS);
+  }
+  function hideHints() {
+    if (hintTimer) { stop(hintTimer); hintTimer = null; }
+    hintAsk += 1;
+    if (shopHints.hidden) return;
+    shopHints.hidden = true; shopHints.replaceChildren();
+    shopInput.setAttribute('aria-expanded', 'false'); shopInput.removeAttribute('aria-activedescendant');
+    fitKeyboard();
+  }
+  function drawHints() {
+    if (!hints.length) { hideHints(); return; }
+    shopHints.replaceChildren(...hints.map((h, i) => {
+      const b = el('button', 'wp-shop-hint', h.name); b.type = 'button'; b.id = `wp-shop-hint-${i}`; b.tabIndex = -1;
+      b.setAttribute('role', 'option'); b.setAttribute('aria-selected', 'false');
+      b.addEventListener('click', () => takeHint(h), { signal });
+      return b;
+    }));
+    shopHints.hidden = false; shopHints.scrollTop = 0;
+    shopInput.setAttribute('aria-expanded', 'true'); shopInput.removeAttribute('aria-activedescendant');
+    fitHints(root.getBoundingClientRect().bottom); fitKeyboard();
+  }
+  // The list ends above the lower edge or the keyboard; what does not fit can be scrolled to
+  function fitHints(bottom) { shopHints.style.maxHeight = `${Math.max(0, Math.floor(bottom - shopHints.getBoundingClientRect().top - 8))}px`; }
+  function takeHint(h) { shopInput.value = h.name; submitShopItem(); }
+  function shopKey(e) {
+    if (e.isComposing) return;
+    const all = [...shopHints.children]; const at = all.findIndex((b) => b.getAttribute('aria-selected') === 'true');
+    if (e.key === 'Enter') { if (at >= 0) takeHint(hints[at]); else submitShopItem(); return; }
+    if (!all.length) return;
+    if (e.key === 'Escape') { e.preventDefault(); hideHints(); return; }
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const next = e.key === 'ArrowDown' ? (at + 1) % all.length : (at <= 0 ? all.length : at) - 1;
+    all.forEach((b, i) => b.setAttribute('aria-selected', String(i === next)));
+    all[next].scrollIntoView({ block: 'nearest' }); shopInput.setAttribute('aria-activedescendant', all[next].id);
+  }
+  // Category of the last item with this name. Also asked for text typed in full: Yuvomi suggests the category of the
+  // newest item, so one "Milk" without a category would spoil the suggestion from then on.
+  async function lastCategory(name) {
+    const find = (all) => all.find((h) => h.name === name) || all.find((h) => h.name.toLowerCase() === name.toLowerCase());
+    let hit = find(hints);
+    if (!hit) { try { hit = find(await fetchHints(name)); } catch { /* then without a category */ } }
+    return hit?.category || null;
+  }
+
   // With PIN: the text stays in the field until the PIN was right
   let shopFreeUntil = 0;
   function submitShopItem() {
+    hideHints();
     if (!shopInput.value.trim()) return;
     if (Date.now() < shopFreeUntil) { addShopItem(); return; }
     withPin('pinShop', T('shop.add'), (asked) => {
@@ -641,7 +710,13 @@ export async function render(container, context) {
     if (!state.shopList) { message(T('shop.noList')); return; }
     shopInput.value = '';
     try {
-      await api.post(`/shopping/${state.shopList.id}/items`, { name });
+      const path = `/shopping/${state.shopList.id}/items`;
+      const category = await lastCategory(name);
+      try { await api.post(path, category ? { name, category } : { name }); } catch (err) {
+        if (!category || err?.status !== 400) throw err;
+        await api.post(path, { name }); // the category no longer exists
+      }
+      hints = [];
       await loadShopping(); drawShop();
     } catch (err) {
       shopInput.value = name;
@@ -1428,9 +1503,9 @@ export async function render(container, context) {
     root.classList.toggle('is-kb-low', open && (bottom - Math.max(top, r.top)) / layout.unit < KB_LOW);
     root.style.setProperty('--wp-kb-top', `${open ? Math.max(0, top - r.top) : 0}px`);
     root.style.setProperty('--wp-kb-bottom', `${open ? covered : 0}px`);
-    reveal(textField(), open ? bottom : r.bottom);
+    reveal(textField(), open ? bottom : r.bottom, open ? Math.max(top, 0) : null);
   }
-  function reveal(field, visibleBottom) {
+  function reveal(field, visibleBottom, visibleTop = null) {
     if (!field) return;
     const box = field.closest('.wp-dlg-body');
     if (box) {
@@ -1441,9 +1516,14 @@ export async function render(container, context) {
       return;
     }
     // Field outside a dialog (shopping): the planner moves up only if the field would really be covered
-    const need = Math.max(0, Math.round(field.getBoundingClientRect().bottom + typing.shift + 16 - visibleBottom));
+    const f = field.getBoundingClientRect();
+    let need = Math.max(0, Math.round(f.bottom + typing.shift + 16 - visibleBottom));
+    const withHints = field === shopInput && !shopHints.hidden;
+    // Suggestions need room too: up to the point where the field is at the top of the visible part
+    if (withHints && visibleTop !== null) need = Math.max(need, Math.min(need + shopHints.scrollHeight, Math.round(f.top + typing.shift - visibleTop - 8)));
     typing.shift = need;
     head.style.transform = need ? `translateY(-${need}px)` : ''; grid.style.transform = head.style.transform;
+    if (withHints) fitHints(visibleBottom);
   }
   function startTyping() {
     if (!hasTouch || typing.on || !textField()) return;
