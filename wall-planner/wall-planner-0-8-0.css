@@ -1,4 +1,4 @@
-/* Wall Planner 0.7.1 – loaded on the module page only. Sizes are multiples of three units set in fitSize:
+/* Wall Planner 0.8.0 – loaded on the module page only. Sizes are multiples of three units set in fitSize:
    --u texts and tap areas (1px, more on large screens), --g spacing (smaller on small screens), --c clock and header.
    Arrangement: is-duo two columns, is-low little height, is-slim narrow columns, is-wide room for wide dialogs */
 .wp {
@@ -199,7 +199,14 @@
 .wp-dlg .wp-faces { --wp-ring: var(--wp-sheet); }
 
 /* Shopping */
-.wp-shop-add { display: flex; gap: calc(8 * var(--u)); flex-shrink: 0; }
+.wp-shop-add { position: relative; display: flex; gap: calc(8 * var(--u)); flex-shrink: 0; }
+/* Suggestions while typing: lie over the list and whatever is below */
+.wp-shop-hints { position: absolute; top: calc(100% + 4 * var(--u)); left: 0; right: 0; z-index: 6; overflow: auto; overscroll-behavior: contain; border: 1px solid var(--wp-rline); border-radius: calc(12 * var(--u));
+  background: var(--wp-raised); box-shadow: 0 calc(8 * var(--u)) calc(24 * var(--u)) rgba(0, 0, 0, 0.5); scrollbar-width: thin; scrollbar-color: var(--wp-line) transparent; }
+.wp-shop-hints[hidden] { display: none; }
+.wp-shop-hint { display: block; width: 100%; min-height: calc(48 * var(--u)); padding: calc(8 * var(--u)) calc(14 * var(--u)); border: 0; background: none; color: var(--wp-text); font-size: calc(18 * var(--u)); text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.wp-shop-hint + .wp-shop-hint { border-top: 1px solid var(--wp-rline); }
+.wp-shop-hint:active, .wp-shop-hint[aria-selected="true"] { background: var(--wp-line); }
 .wp-shop-input { flex: 1; min-width: 0; height: calc(48 * var(--u)); padding: 0 calc(14 * var(--u)); font-size: calc(17 * var(--u)); border-radius: calc(12 * var(--u));
   border: 1px solid var(--wp-cline); background: var(--wp-bg); color: var(--wp-text); }
 .wp-shop-list { overflow: auto; min-height: 0; display: flex; flex-direction: column; }

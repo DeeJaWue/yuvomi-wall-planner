@@ -4,7 +4,7 @@ Third-party module for [Yuvomi](https://github.com/ulsklyc/yuvomi): an interacti
 
 ## Who decides
 
-- Talk to the maintainer in German, short and without jargon. Issues, commits, code comments and documentation are in English, the README also in German; answer an issue in the language it was written in.
+- Talk to the maintainer in German, short and without jargon. Issues, pull requests, commits, code comments and documentation are in English, the README also in German; answer an issue in the language it was written in.
 - Never without his explicit okay in the current conversation: merging, releasing, tagging, deleting, changing repository settings, posting a comment, closing an issue.
 - Ideas are only collected (as issues with the label `idea-accepted` or `later`). Build something only when he says so.
 - Say what was checked and what was not. "Works on the test page" is not "works on a tablet".
@@ -98,6 +98,7 @@ One reminder per new event: `PUT /reminders?entity_type=event&entity_id=…`, `{
 
 - `GET /calendar?from&to` returns series already expanded. Imported events can have only a date and still `all_day: 0` (`isAllDay()`).
 - Waste comes from `GET /waste/occurrences`. `dashboard.wastePickups` knows today and tomorrow only.
+- `GET /shopping/suggestions?q=` takes the category from the newest item with that name. An item sent without a category lands in the default one and spoils later suggestions, so `addShopItem()` looks the category up even for text typed in full. The quantity is left out on purpose.
 - Weather descriptions are keys such as `wmo.61`, translated in `locales/`.
 - `PATCH /tasks/{id}/status` takes `done_by_user_id`, so points go to the person, not to the tablet.
 - Birthdays use the calendar permission; weather and reminders have none of their own.

@@ -64,6 +64,7 @@
   "shop.title": "Shopping",
   "shop.add": "Add item",
   "shop.placeholder": "Add item …",
+  "shop.hints": "Items added before",
   "shop.open_one": "{{count}} open",
   "shop.open_other": "{{count}} open",
   "shop.empty": "Nothing left to buy",

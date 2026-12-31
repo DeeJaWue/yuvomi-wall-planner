@@ -30,6 +30,8 @@ const db = {
   ],
   items: ['Milk','Bread','Apples','Oats','Coffee','Butter','Cheese'].map((n,i) => ({ id:100+i, list_id:7, name:n, quantity: n==='Apples'?'1 kg':null, is_checked:0 })),
 };
+// Shopping: what was added before, newest first
+const HISTORY = [['Milk','Dairy','2 l'],['Mustard','Pantry',null],['Muesli','Pantry',null],['Mushrooms','Vegetables','250 g'],['Mozzarella','Dairy',null],['Mineral water','Drinks','1 crate'],['Melon','Fruit',null],['Marmalade','Gone',null]].map(([name, category, quantity]) => ({ name, category, quantity }));
 window.__writes = []; window.__gets = [];
 // Notes survive a reload, as they do on the server
 const N = { get: () => JSON.parse(localStorage.getItem('mock.notes') || '[]'), set: (v) => localStorage.setItem('mock.notes', JSON.stringify(v)) };
@@ -58,12 +60,14 @@ export const api = {
     if (path === '/weather') return delay({ data: { current:{temp:3.2,icon:'cloud',desc:'wmo.3'}, today:{date:k(),temp_min:1,temp_max:5,icon:'cloud'}, forecast:[{date:k(),temp_min:1,temp_max:5,icon:'cloud'},{date:k(1),temp_min:2,temp_max:6,icon:'cloud-sun',desc:'wmo.2'},{date:k(2),temp_min:0,temp_max:4,icon:'cloud-rain',desc:'wmo.61'},{date:k(3),temp_min:-1,temp_max:3,icon:'cloud-snow',desc:'wmo.71'},{date:k(4),temp_min:1,temp_max:5,icon:'sun',desc:'wmo.0'}] } });
     if (path === '/shopping' && window.__noLists) return delay({ data: [] });
     if (path === '/shopping') return delay({ data:[{ id:7, name:'Groceries', accepts_new_items:1 }, ...(new URLSearchParams(location.search).has('lists') ? [{ id:8, name:'Hardware store', accepts_new_items:1 }] : [])] });
+    if (path === '/shopping/suggestions') { const q = (new URLSearchParams(p.split('?')[1]).get('q') || '').trim().toLowerCase(); return delay({ data: q ? HISTORY.filter((h) => h.name.toLowerCase().startsWith(q)).slice(0, 8) : [] }); }
     if (path === '/shopping/8/items') return delay({ data: [{ id:200, list_id:8, name:'Wall plugs', is_checked:0 }] });
     if (path === '/shopping/7/items') return delay({ data: db.items });
     throw Object.assign(new Error('not found '+p), { status:404 });
   },
   post: async (p, b) => { deny(p); window.__writes.push(['POST', p, b]);
     if (p === '/notes') { const l = N.get(); const n = { id: 900 + l.length, ...b }; N.set([...l, n]); return delay({ data: n }); }
+    if (p === '/shopping/7/items' && b.category === 'Gone') throw Object.assign(new Error('category'), { status: 400 });
     if (p === '/shopping/7/items') db.items.unshift({ id:Date.now(), list_id:7, name:b.name, is_checked:0 });
     if (p === '/calendar') { const id = 500 + db.events.length; db.events.push({ id, ...b, assigned_users:(b.assigned_to||[]).map(i=>U[i]) }); return delay({ data:{ id } }); }
     if (p === '/tasks') db.tasks.push({ id:600+db.tasks.length, status:'open', ...b, assigned_users:(b.assigned_to||[]).map(i=>U[i]) });
