@@ -14,7 +14,14 @@ An interactive family wall calendar for a tablet, as a module for [Yuvomi](https
 
 ![Main view with today, tomorrow, tasks, shopping list, birthdays and waste pickups](docs/main.png)
 
-Yuvomi has its own wall tablet mode, which shows the household and lets you tick off tasks. Wall Planner is for families who also want to add things, manage the shopping list and leave a drawing. If you mainly want a display, use the built-in mode: it needs no extra account and has fewer rights.
+## Not a replacement for Yuvomi's wall mode
+
+Yuvomi has its own wall mode for a paired tablet. This module is not meant to compete with it. That is also why it has its own name, Wall Planner.
+
+- **Yuvomi's wall mode does less on purpose.** It shows the household. On a paired tablet you can also tick off tasks and request rewards. It needs no password on the tablet and has few rights. If that is enough for you, use it.
+- **Wall Planner does much more, and that has a price.** Anyone standing at the tablet can add events, tasks, shopping items and birthdays for the whole family, including children who maybe should not. A PIN can protect new entries, but it is not a security feature.
+
+Whether and how Yuvomi takes over any of this is entirely up to its maintainer.
 
 ## What it does
 

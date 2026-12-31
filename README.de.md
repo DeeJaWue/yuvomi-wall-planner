@@ -14,7 +14,14 @@ Ein interaktiver Familien-Wandkalender für ein Tablet, als Modul für [Yuvomi](
 
 ![Hauptansicht mit heute, morgen, Aufgaben, Einkaufsliste, Geburtstagen und Müllabfuhr, englische Oberfläche](docs/main.png)
 
-Yuvomi hat einen eigenen Modus für Wandtablets, der den Haushalt anzeigt und in dem man Aufgaben abhaken kann. Der Wandplaner ist für Familien, die dort auch etwas eintragen, die Einkaufsliste pflegen und eine Zeichnung hinterlassen wollen. Wer vor allem eine Anzeige möchte, nimmt besser den eingebauten Modus: Er braucht kein zusätzliches Konto und hat weniger Rechte.
+## Kein Ersatz für Yuvomis Wand-Modus
+
+Yuvomi hat einen eigenen Wand-Modus für ein gekoppeltes Tablet. Dieses Modul soll ihm keine Konkurrenz machen. Auch deshalb hat es einen eigenen Namen: Wandplaner, auf Englisch Wall Planner.
+
+- **Yuvomis Wand-Modus kann bewusst weniger.** Er zeigt den Haushalt an. Auf einem gekoppelten Tablet kann man außerdem Aufgaben abhaken und Belohnungen beantragen. Er braucht am Tablet kein Passwort und hat wenige Rechte. Wem das reicht, der nimmt am besten ihn.
+- **Der Wandplaner kann viel mehr, und das hat einen Preis.** Wer vor dem Tablet steht, kann für die ganze Familie Termine, Aufgaben, Einkäufe und Geburtstage eintragen, auch Kinder, die das vielleicht nicht sollen. Eine PIN kann neue Einträge schützen, ist aber kein echter Zugriffsschutz.
+
+Ob und wie Yuvomi etwas davon übernimmt, entscheidet allein dessen Entwickler.
 
 ## Was er kann
 
