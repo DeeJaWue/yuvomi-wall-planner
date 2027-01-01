@@ -66,7 +66,7 @@ export const api = {
     throw Object.assign(new Error('not found '+p), { status:404 });
   },
   post: async (p, b) => { deny(p); window.__writes.push(['POST', p, b]);
-    if (p === '/notes') { const l = N.get(); const n = { id: 900 + l.length, ...b }; N.set([...l, n]); return delay({ data: n }); }
+    if (p === '/notes') { const l = N.get(); const n = { id: 900 + l.length, created_by: 99, ...b }; N.set([...l, n]); return delay({ data: n }); }
     if (p === '/shopping/7/items' && b.category === 'Gone') throw Object.assign(new Error('category'), { status: 400 });
     if (p === '/shopping/7/items') db.items.unshift({ id:Date.now(), list_id:7, name:b.name, is_checked:0 });
     if (p === '/calendar') { const id = 500 + db.events.length; db.events.push({ id, ...b, assigned_users:(b.assigned_to||[]).map(i=>U[i]) }); return delay({ data:{ id } }); }

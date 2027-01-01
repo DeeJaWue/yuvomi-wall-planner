@@ -103,9 +103,11 @@ Die PIN hat 4 Ziffern. Wenn du lieber 6 möchtest, ändere im selben Abschnitt �
 
 **Die PIN gilt nur am Wandplaner.** Wer Yuvomi selbst öffnet, kann dort weiterhin Einträge anlegen.
 
-Module haben in Yuvomi keinen eigenen Speicher auf dem Server. Deshalb stehen die Einstellungen und die PIN in einer gesperrten Notiz in Yuvomi mit dem Namen „Wandplaner – Einstellungen“ (auf Englisch „Wall Planner – settings“). Ändern können sie nur das Konto, das sie angelegt hat, und Administratoren, aber **alle, die Notizen lesen dürfen, können die PIN lesen**. Sie hält kleine Kinder davon ab, Einstellungen zu ändern oder etwas einzutragen. Sie ist kein Sicherheitsmerkmal.
+Module haben in Yuvomi keinen eigenen Speicher auf dem Server. Deshalb stehen die Einstellungen und die PIN in einer gesperrten Notiz in Yuvomi mit dem Namen „Wandplaner – Einstellungen (Name des Kontos)“ (auf Englisch „Wall Planner – settings (…)“). Ändern können sie nur das Konto, das sie angelegt hat, und Administratoren, aber **alle, die Notizen lesen dürfen, können die PIN lesen**. Sie hält kleine Kinder davon ab, Einstellungen zu ändern oder etwas einzutragen. Sie ist kein Sicherheitsmerkmal.
 
-PIN vergessen? Lies sie in der Notiz nach oder lass sie dort von einem Administrator ändern, auf 4 oder 6 Ziffern.
+**Mehrere Tablets:** Gib jedem ein eigenes Konto, dann hat jedes seine eigene PIN und eigene Einstellungen. Ein Tablet, an dem noch nie Einstellungen gespeichert wurden, nutzt die aus der ältesten Notiz. Um es zu trennen, tippe auf das Zahnrad, gib deren PIN ein und speichere einmal. Tablets mit demselben Konto teilen sich alles. Ein Update des Moduls lässt die Notizen unverändert.
+
+PIN vergessen? Lies sie in der Notiz des Tablets nach oder lass sie dort von einem Administrator ändern, auf 4 oder 6 Ziffern.
 
 ## Erinnerungen
 
@@ -121,7 +123,7 @@ Alles liegt in Yuvomi, außer der Zeichnung und einer Kopie der Einstellungen (o
 
 ## Entfernen
 
-Lösche das Modul in den Einstellungen von Yuvomi oder den Ordner `modules/wall-planner`, wenn du ihn von Hand kopiert hast. Lösche danach die Notiz „Wandplaner – Einstellungen“.
+Lösche das Modul in den Einstellungen von Yuvomi oder den Ordner `modules/wall-planner`, wenn du ihn von Hand kopiert hast. Lösche danach die Notizen „Wandplaner – Einstellungen“.
 
 ## Verwendete Schnittstellen von Yuvomi
 

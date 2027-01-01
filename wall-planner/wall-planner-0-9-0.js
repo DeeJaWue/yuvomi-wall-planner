@@ -1232,8 +1232,10 @@ export async function render(container, context) {
 
   /* ---------- Settings: locked note in Yuvomi ----------
      Modules have no storage of their own on the server. The note holds the PIN in plain text at the top and one line with the values below.
+     Every account has its own note, so every tablet has its own settings. Until an account has saved for the first time, the oldest note counts
+     (before 0.9.0 there was only one for all); saving then makes an own one from it and leaves the old one alone.
      status: 'ok' read, 'none' no note yet, 'denied' no permission, 'error' not reachable */
-  const store = { id: null, status: 'error', pin: '', at: 0, queue: Promise.resolve(), known: !!readLocal(SETTINGS_CACHE) }; // known: the settings were read at least once on this device
+  const store = { id: null, title: '', status: 'error', pin: '', at: 0, queue: Promise.resolve(), known: !!readLocal(SETTINGS_CACHE) }; // known: the settings were read at least once on this device
   function useSettings(next) {
     const relit = dimmed && (next.nightLevel !== cfg.nightLevel);
     cfg = next;
@@ -1244,13 +1246,15 @@ export async function render(container, context) {
     let timer = null;
     const tooLong = new Promise((_, fail) => { timer = later(() => fail(new Error('timeout')), SETTINGS_WAIT_MS); });
     try {
-      const mine = listOf(await Promise.race([api.get('/notes', { signal }), tooLong])).filter((n) => SETTINGS_RE.test(String(n.content || ''))).sort((a, b) => a.id - b.id)[0];
-      store.at = Date.now(); store.known = true;
-      if (!mine) { store.id = null; store.pin = ''; store.status = 'none'; useSettings(cleanSettings(null)); return; }
-      store.id = mine.id; store.status = 'ok';
-      store.pin = (PIN_RE.exec(mine.content) || [])[1] || '';
+      const found = listOf(await Promise.race([api.get('/notes', { signal }), tooLong])).filter((n) => SETTINGS_RE.test(String(n.content || ''))).sort((a, b) => a.id - b.id);
+      const own = found.find((n) => myId && Number(n.created_by) === myId);
+      const note = own || found[0];
+      store.at = Date.now(); store.known = true; store.title = note?.title || '';
+      if (!note) { store.id = null; store.pin = ''; store.status = 'none'; useSettings(cleanSettings(null)); return; }
+      store.id = own ? own.id : null; store.status = 'ok';
+      store.pin = (PIN_RE.exec(note.content) || [])[1] || '';
       let raw = null;
-      try { raw = JSON.parse(SETTINGS_RE.exec(mine.content)[1]); } catch { /* damaged by hand: defaults */ }
+      try { raw = JSON.parse(SETTINGS_RE.exec(note.content)[1]); } catch { /* damaged by hand: defaults */ }
       useSettings(cleanSettings(raw));
     } catch (err) {
       store.status = err?.status === 403 ? 'denied' : 'error';
@@ -1258,7 +1262,10 @@ export async function render(container, context) {
     } finally { stop(timer); }
   }
   const noteText = (pin, data) => `PIN: ${pin}\n\n${T('note.text')}\n\n\`\`\`\nwall-planner:1 ${JSON.stringify(data)}\n\`\`\``;
-  // Always writes on top of the freshly read state, so that two tablets do not overwrite each other
+  // With the name of the account, so that an administrator finds the right note
+  const ownTitle = () => { const name = String(context?.user?.display_name || state.users.find((u) => u.id === myId)?.display_name || '').trim(); return name ? `${T('note.title')} (${name})` : T('note.title'); };
+  const noteTitle = () => store.title || ownTitle();
+  // Always writes on top of the freshly read state, so that two devices with the same account do not overwrite each other
   function saveSettings(change, pin) {
     const run = async () => {
       await fetchSettings();
@@ -1267,12 +1274,16 @@ export async function render(container, context) {
       if (!PIN_SIZES.includes(code.length)) throw new Error(T('set.noNote'));
       const next = cleanSettings({ ...cfg, ...change(cfg) });
       try {
-        if (store.id) await api.put(`/notes/${store.id}`, { content: noteText(code, next), locked: true });
-        else {
-          const res = await api.post('/notes', { title: T('note.title'), content: noteText(code, next), visibility: 'all', locked: true });
-          store.id = res?.data?.id ?? res?.id ?? null;
+        if (store.id) {
+          const title = !store.title || store.title === T('note.title') ? ownTitle() : store.title; // a title changed by hand stays
+          await api.put(`/notes/${store.id}`, { title, content: noteText(code, next), locked: true });
+          store.title = title;
+        } else {
+          const title = ownTitle();
+          const res = await api.post('/notes', { title, content: noteText(code, next), visibility: 'all', locked: true });
+          store.id = res?.data?.id ?? res?.id ?? null; store.title = title;
         }
-      } catch (err) { if (err?.status === 403) throw new Error(T('set.locked')); throw err; }
+      } catch (err) { if (err?.status === 403) throw new Error(T('set.denied')); throw err; }
       store.pin = code; store.status = 'ok'; store.at = Date.now(); shopFreeUntil = 0;
       useSettings(next);
     };
@@ -1362,7 +1373,7 @@ export async function render(container, context) {
       if (pinGuard.tries >= PIN_TRIES) { pinGuard.tries = 0; pinGuard.until = Date.now() + PIN_PAUSE_MS; say(T('pin.wait', { n: PIN_PAUSE_MS / 1000 }), true); return; }
       say(T('pin.wrong'), true);
     });
-    body.append(el('div', 'wp-pin-help', T('pin.forgot', { note: T('note.title') })));
+    body.append(el('div', 'wp-pin-help', T('pin.forgot', { note: noteTitle() })));
   }
   // New entries: asks for the PIN if the settings say so, then runs action(true). Without PIN: action(false) at once
   async function withPin(key, title, action) {
@@ -1442,7 +1453,7 @@ export async function render(container, context) {
     const syncNight = () => { nightRows.forEach((n) => { n.hidden = !night.on; }); markMain(); };
     night.sw.addEventListener('change', syncNight, { signal }); syncNight();
 
-    part(T('set.pin'), T('set.pinHint', { note: T('note.title') }));
+    part(T('set.pin'), T('set.pinHint', { note: noteTitle() }));
     const locks = {};
     [['pinEvent', 'set.pinEvent'], ['pinTask', 'set.pinTask'], ['pinShop', 'set.pinShop'], ['pinBirthday', 'set.pinBirthday']]
       .forEach(([k, label]) => { locks[k] = toggle(T(label), cfg[k]); });
