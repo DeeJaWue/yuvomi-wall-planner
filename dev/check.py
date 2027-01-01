@@ -200,6 +200,36 @@ async def main():
         ok('damaged note: defaults', await ev('!!document.querySelector(".wp-shop-add").offsetParent'))
         await ctx.close()
 
+        print('— PIN length')
+        ctx, pg = await open_page(notes=[{**note[0], 'content': 'PIN: 1234\n\nwall-planner:1 {"pinTask":true,"taskDays":14}'}]); ev = pg.evaluate
+        LENGTH, DOTS, TITLE = '.wp-row:has(.wp-lbl:text-is("PIN length")) select', 'document.querySelectorAll(".wp-pin-dot").length', 'document.querySelector(".wp-pin-hint")?.textContent || ""'
+        content = lambda: ev('__notes.get()[0].content')
+        await settings(pg); await section(pg, 'PIN')
+        ok('4 digits at first', await pg.input_value(LENGTH) == '4')
+        await pg.click(switch('PIN for new events')); await pg.select_option(LENGTH, '6'); await pg.wait_for_timeout(100)
+        ok('other changes have to be saved first', not await ev(DOTS) and await pg.input_value(LENGTH) == '4' and await ev('document.querySelector(".wp-dlg-msg").textContent') != '')
+        await pg.click(switch('PIN for new events')); await pg.select_option(LENGTH, '6'); await pg.wait_for_timeout(100)
+        ok('6 digits: asks for a new PIN at once', await ev(DOTS) == 6 and '6 digits' in await ev(TITLE), await ev(TITLE))
+        await pin(pg, '123456'); await pg.click('.wp-x')
+        ok('cancelled: the old PIN stays', (await content()).startswith('PIN: 1234\n'))
+        await settings(pg); await section(pg, 'PIN'); await pg.select_option(LENGTH, '6'); await pg.wait_for_timeout(100)
+        await pin(pg, '123456'); await pin(pg, '123457')
+        ok('different entries are refused', 'did not match' in await ev(TITLE) and (await content()).startswith('PIN: 1234\n'))
+        await pin(pg, '123456'); await pin(pg, '123456'); await pg.wait_for_timeout(300); n = await content()
+        ok('6 digits are in the note, other settings stay', n.startswith('PIN: 123456\n') and '"pinTask":true' in n and '"taskDays":14' in n, n)
+        task = '.wp-col >> nth=1 >> .wp-plus >> nth=0'
+        await pg.click(task); await pg.wait_for_timeout(200); six = await ev(DOTS); await pin(pg, '123456')
+        ok('new entries ask for 6 digits too', six == 6 and await ev('!!document.querySelector(".wp-dlg--form")')); await pg.click('.wp-x')
+        await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(200); await ev('__notes.set(__notes.get().map((x) => ({ ...x, content: x.content.replace("PIN: 123456", "PIN: 4321") })))')
+        await pin(pg, '123456'); four = await ev(DOTS); await pin(pg, '4321')
+        ok('length changed in Yuvomi while the pad is open: it follows', four == 4 and await ev('!!document.querySelector(".wp-dlg--set")'), four)
+        await pg.click('.wp-x'); await ev('__notes.set(__notes.get().map((x) => ({ ...x, content: x.content.replace("PIN: 4321", "PIN: 654321") })))')
+        await settings(pg, '654321'); await section(pg, 'PIN'); ok('settings show 6 digits', await pg.input_value(LENGTH) == '6')
+        await pg.select_option(LENGTH, '4'); await pg.wait_for_timeout(100); four = await ev(DOTS); await pin(pg, '2468'); await pin(pg, '2468'); await pg.wait_for_timeout(300)
+        ok('back to 4 digits', four == 4 and (await content()).startswith('PIN: 2468\n'), await content())
+        await settings(pg, '2468'); ok('the new PIN with 4 digits works', await ev('!!document.querySelector(".wp-dlg--set")'))
+        await ctx.close()
+
         print('— Everyday use')
         ctx, pg = await open_page(notes=note); ev = pg.evaluate
         ok('all texts exist', not await ev('window.__miss'), await ev('window.__miss'))
@@ -425,6 +455,7 @@ async def main():
             for name in ('Show', 'Content', 'Night', 'PIN'):
                 if await pg.locator('.wp-set-tab').first.is_visible():
                     await section(pg, name); await look(f'settings {name}', '.wp-dlg')
+            await pg.select_option('.wp-row:has(.wp-lbl:text-is("PIN length")) select', '6'); await look('new PIN with 6 digits', '.wp-dlg')
             await pg.click('.wp-x')
             await pg.click('.wp-nav-btn >> nth=0'); await pg.wait_for_timeout(150)
             cv = await (await pg.query_selector('.wp-view canvas')).bounding_box()
