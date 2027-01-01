@@ -184,6 +184,7 @@
   "pin.changed": "PIN geändert",
   "pin.forgot": "PIN vergessen? Sie steht in Yuvomi in der Notiz „{{note}}“.",
   "set.title": "Einstellungen",
+  "set.version": "Version {{version}}",
   "set.saved": "Einstellungen gespeichert",
   "set.people": "Personen",
   "set.peopleHint": "Nur eingeschaltete Personen lassen sich auswählen. Termine und Aufgaben zeigen weiterhin alle, die zugeordnet sind.",

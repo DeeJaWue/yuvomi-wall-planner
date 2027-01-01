@@ -16,6 +16,9 @@ const hour12 = () => i18n.getTimeFormat?.() === '12h';
 const clockText = (h, m) => (hour12() ? `${h % 12 || 12}:${pad(m)} ${h >= 12 ? 'PM' : 'AM'}` : `${pad(h)}:${pad(m)}`);
 const hm = (text) => { const m = /^(\d{1,2}):(\d{2})/.exec(String(text || '')); return m ? clockText(Number(m[1]), Number(m[2])) : ''; };
 
+// The installed version, taken from this file's name (wall-planner-X-Y-Z.js), so a release has nothing extra to change
+const VERSION = (/wall-planner-(\d+)-(\d+)-(\d+)\.js/.exec(import.meta.url)?.slice(1) || []).join('.');
+
 const REFRESH_MS = 60_000;
 const UNDO_SECONDS = 8;
 const BDAY_REFRESH_MS = 15 * 60_000; // fetch the whole birthday list only every 15 minutes
@@ -1383,6 +1386,7 @@ export async function render(container, context) {
   function openSettings() {
     const { dlg, body } = dialog(T('set.title'));
     dlg.classList.add('wp-dlg--set');
+    if (VERSION) dlg.querySelector('h2').after(el('span', 'wp-set-version', T('set.version', { version: VERSION })));
     // Enough width: sections on the left, the chosen one on the right. Otherwise everything below each other (CSS decides)
     const tabs = el('div', 'wp-set-nav'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-orientation', 'vertical'); tabs.setAttribute('aria-label', T('set.title'));
     const main = el('div', 'wp-set-main');

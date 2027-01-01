@@ -5,6 +5,7 @@ Versions follow `MAJOR.MINOR.PATCH`. Until 1.0.0, settings or behaviour may stil
 ## 0.9.0 – unreleased
 
 - PIN with 6 digits instead of 4, if you like: Settings → PIN → PIN length. The planner then asks for the new PIN twice; the way back is the same. Nothing changes for existing PINs
+- Settings show the installed version next to the title
 
 ## 0.8.0 – 2026-12-31
 
