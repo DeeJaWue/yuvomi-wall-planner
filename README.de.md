@@ -32,7 +32,7 @@ Ob und wie Yuvomi etwas davon übernimmt, entscheidet allein dessen Entwickler.
 - Für jeden neuen Termin eine Erinnerung setzen ([Grenzen bei wiederkehrenden Terminen](#erinnerungen))
 - Tafel mit einem Stift für jede Person; eine neue Zeichnung erscheint als Kachel, bis jemand auf „Gesehen“ tippt
 - Spiegel über die Frontkamera. Nichts wird aufgenommen oder gesendet
-- Einstellungen hinter einer vierstelligen PIN: Personen, Kacheln, Tage im Voraus, vorausgewählte Erinnerung, Einkaufsliste, Helligkeit nachts
+- Einstellungen hinter einer PIN mit 4 oder 6 Ziffern: Personen, Kacheln, Tage im Voraus, vorausgewählte Erinnerung, Einkaufsliste, Helligkeit nachts
 - Auf Wunsch dieselbe PIN für neue Termine, Aufgaben, Einkäufe oder Geburtstage
 - Deutsch und Englisch, je nach Sprache in Yuvomi
 
@@ -99,11 +99,13 @@ Im Abschnitt „PIN“ wählst du, welche neuen Einträge dieselbe PIN brauchen:
 - Nach 5 falschen Versuchen gibt es eine Pause von 30 Sekunden.
 - Lässt sich die PIN nicht aus Yuvomi lesen, bleibt gesperrt, was sie schützt.
 
+Die PIN hat 4 Ziffern. Wenn du lieber 6 möchtest, ändere im selben Abschnitt „Länge der PIN“: Der Wandplaner fragt dann zweimal nach einer neuen PIN. Zurück auf 4 Ziffern geht es genauso. Die alte PIN gilt, bis die neue gespeichert ist.
+
 **Die PIN gilt nur am Wandplaner.** Wer Yuvomi selbst öffnet, kann dort weiterhin Einträge anlegen.
 
 Module haben in Yuvomi keinen eigenen Speicher auf dem Server. Deshalb stehen die Einstellungen und die PIN in einer gesperrten Notiz in Yuvomi mit dem Namen „Wandplaner – Einstellungen“ (auf Englisch „Wall Planner – settings“). Ändern können sie nur das Konto, das sie angelegt hat, und Administratoren, aber **alle, die Notizen lesen dürfen, können die PIN lesen**. Sie hält kleine Kinder davon ab, Einstellungen zu ändern oder etwas einzutragen. Sie ist kein Sicherheitsmerkmal.
 
-PIN vergessen? Lies sie in der Notiz nach oder lass sie dort von einem Administrator ändern.
+PIN vergessen? Lies sie in der Notiz nach oder lass sie dort von einem Administrator ändern, auf 4 oder 6 Ziffern.
 
 ## Erinnerungen
 

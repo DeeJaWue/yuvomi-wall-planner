@@ -1,5 +1,5 @@
 /**
- * Wall Planner 0.8.0 – interactive family wall calendar for Yuvomi (MIT)
+ * Wall Planner 0.9.0 – interactive family wall calendar for Yuvomi (MIT)
  * Reads and writes through /api/v1 only (session of the signed-in account).
  * No innerHTML: everything is built with DOM methods, texts come from locales/*.json via textContent.
  * Settings and PIN: a locked note in Yuvomi. Board: only in this device's browser storage.
@@ -54,7 +54,8 @@ const SETTINGS_WAIT_MS = 8000; // no answer from Yuvomi for this long counts as 
 const SETTINGS_REFRESH_MS = 5 * 60_000;
 const SETTINGS_CACHE = 'wall-planner.settings.v1'; // last state without the PIN, so the planner looks right even offline
 const SETTINGS_RE = /wall-planner:1 (\{.*\})/;
-const PIN_RE = /^PIN:\s*(\d{4})\s*$/m;
+const PIN_RE = /^PIN:\s*(\d{4}|\d{6})\s*$/m; // the PIN itself says how long it is, there is no extra setting
+const PIN_SIZES = [4, 6];     // the first one is used for a new planner
 const REMIND_CHOICES = ['none', '0', '15', '30', '60', '120', '1440'];
 
 const DEFAULTS = {
@@ -1263,7 +1264,7 @@ export async function render(container, context) {
       await fetchSettings();
       if (store.status === 'denied' || store.status === 'error') throw new Error(T(`set.${store.status}`));
       const code = pin || store.pin;
-      if (!/^\d{4}$/.test(code)) throw new Error(T('set.noNote'));
+      if (!PIN_SIZES.includes(code.length)) throw new Error(T('set.noNote'));
       const next = cleanSettings({ ...cfg, ...change(cfg) });
       try {
         if (store.id) await api.put(`/notes/${store.id}`, { content: noteText(code, next), locked: true });
@@ -1287,8 +1288,8 @@ export async function render(container, context) {
   }
   /* ---------- PIN and settings ---------- */
   const pinGuard = { tries: 0, until: 0 };
-  // Four digits on our own pad, without the on-screen keyboard
-  function pinDialog(title, hint, onPin) {
+  // `size` digits on our own pad, without the on-screen keyboard
+  function pinDialog(title, hint, size, onPin) {
     const { dlg, body } = dialog(title);
     dlg.classList.add('wp-dlg--pin');
     const text = el('div', 'wp-pin-hint', hint); text.setAttribute('role', 'status');
@@ -1296,19 +1297,19 @@ export async function render(container, context) {
     const pads = el('div', 'wp-pin-pad');
     let code = ''; let busy = false;
     const draw = () => {
-      dots.replaceChildren(...[0, 1, 2, 3].map((i) => el('span', i < code.length ? 'wp-pin-dot is-on' : 'wp-pin-dot')));
-      dots.setAttribute('aria-label', T('pin.progress', { n: code.length }));
+      dots.replaceChildren(...Array.from({ length: size }, (_, i) => el('span', i < code.length ? 'wp-pin-dot is-on' : 'wp-pin-dot')));
+      dots.setAttribute('aria-label', T('pin.progress', { n: code.length, total: size }));
     };
     const say = (t, bad) => { text.textContent = t; text.classList.toggle('is-bad', !!bad); };
     const press = async (k) => {
       if (busy) return;
       if (k === 'del') { code = code.slice(0, -1); draw(); return; }
-      if (code.length < 4) code += k;
+      if (code.length < size) code += k;
       draw();
-      if (code.length < 4) return;
+      if (code.length < size) return;
       busy = true;
       const full = code;
-      await new Promise((done) => { later(done, 160); }); // let the fourth dot be visible for a moment
+      await new Promise((done) => { later(done, 160); }); // let the last dot be visible for a moment
       if (dlg.isConnected) await onPin(full, say);
       code = ''; busy = false; if (dlg.isConnected) draw();
     };
@@ -1321,12 +1322,12 @@ export async function render(container, context) {
     modalKey = (key) => { if (/^\d$/.test(key)) { press(key); return true; } if (key === 'Backspace') { press('del'); return true; } return false; };
     body.append(text, dots, pads); draw();
     pads.querySelector('button').focus({ preventScroll: true });
-    return { dlg, body };
+    return { dlg, body, resize: (n) => { size = n; } }; // counts from the next attempt on
   }
   // New PIN: enter it twice
-  function newPin(title, hint, onSaved) {
+  function newPin(title, hint, size, onSaved) {
     let first = '';
-    pinDialog(title, hint, async (code, say) => {
+    pinDialog(title, hint, size, async (code, say) => {
       if (!first) { first = code; say(T('pin.repeat')); return; }
       if (first !== code) { first = ''; say(T('pin.mismatch'), true); return; }
       say(T('pin.saving'));
@@ -1348,7 +1349,7 @@ export async function render(container, context) {
   const pinProblem = () => (store.status === 'denied' ? 'pin.denied' : store.status === 'error' ? 'pin.error' : store.pin ? '' : 'pin.none');
   // The PIN is read again for every attempt, so a changed one counts at once. No answer from Yuvomi: stays locked
   function askPin(title, onOk) {
-    const { dlg, body } = pinDialog(title, T('pin.enter'), async (code, say) => {
+    const { dlg, body, resize } = pinDialog(title, T('pin.enter'), store.pin.length, async (code, say) => {
       const wait = Math.ceil((pinGuard.until - Date.now()) / 1000);
       if (wait > 0) { say(T('pin.wait', { n: wait }), true); return; }
       await fetchSettings();
@@ -1356,6 +1357,7 @@ export async function render(container, context) {
       const problem = pinProblem();
       if (problem) { say(T(problem), true); return; }
       if (code === store.pin) { pinGuard.tries = 0; onOk(); return; }
+      resize(store.pin.length); // it may have been changed to another length in the meantime
       pinGuard.tries += 1;
       if (pinGuard.tries >= PIN_TRIES) { pinGuard.tries = 0; pinGuard.until = Date.now() + PIN_PAUSE_MS; say(T('pin.wait', { n: PIN_PAUSE_MS / 1000 }), true); return; }
       say(T('pin.wrong'), true);
@@ -1375,7 +1377,7 @@ export async function render(container, context) {
   async function openGear() {
     if (!await readPin()) return;
     if (store.status === 'denied' || store.status === 'error') { message(T(`set.${store.status}`)); return; }
-    if (!store.pin) { newPin(T('pin.newTitle'), T('pin.newHint'), openSettings); return; }
+    if (!store.pin) { newPin(T('pin.newTitle'), T('pin.newHint'), PIN_SIZES[0], openSettings); return; }
     askPin(T('set.title'), openSettings);
   }
   function openSettings() {
@@ -1444,6 +1446,8 @@ export async function render(container, context) {
     const locks = {};
     [['pinEvent', 'set.pinEvent'], ['pinTask', 'set.pinTask'], ['pinShop', 'set.pinShop'], ['pinBirthday', 'set.pinBirthday']]
       .forEach(([k, label]) => { locks[k] = toggle(T(label), cfg[k]); });
+    const size = store.pin.length;
+    const length = pick(T('set.pinLength'), PIN_SIZES.map((n) => [String(n), T('set.digits', { n })]), size);
     const change = el('button', 'wp-btn-sec wp-set-pin', T('pin.change')); change.type = 'button';
     const pinRow = el('div', 'wp-row'); pinRow.append(change); box.append(pinRow);
 
@@ -1466,10 +1470,13 @@ export async function render(container, context) {
       drawAll(); load();
     }, T('save'));
     const guard = modalGuard;
-    change.addEventListener('click', () => {
+    const renew = (n) => {
       if (guard.now() !== guard.start) { guard.hint(); return; } // save first, otherwise the changes would be lost
-      newPin(T('pin.change'), T('pin.newAgain'), () => { closeModal(); message(T('pin.changed'), true); });
-    }, { signal });
+      newPin(T('pin.change'), T('pin.newAgain', { n }), n, () => { closeModal(); message(T('pin.changed'), true); });
+    };
+    change.addEventListener('click', () => renew(size), { signal });
+    // Another length needs another PIN: asks for it at once. The choice itself goes back, it only counts once the new PIN is saved
+    length.addEventListener('change', () => { const n = Number(length.value); length.value = String(size); renew(n); }, { signal });
     dlg.querySelector('.wp-x').focus({ preventScroll: true });
   }
 

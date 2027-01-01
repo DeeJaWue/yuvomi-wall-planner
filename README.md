@@ -32,7 +32,7 @@ Whether and how Yuvomi takes over any of this is entirely up to its maintainer.
 - Set a reminder for each new event ([limits for repeating events](#reminders))
 - Drawing board with a pen for each person; a new drawing shows up as a tile until someone taps "Seen"
 - Mirror using the front camera. Nothing is recorded or sent
-- Settings behind a 4-digit PIN: people, tiles, days ahead, default reminder, shopping list, night brightness
+- Settings behind a PIN with 4 or 6 digits: people, tiles, days ahead, default reminder, shopping list, night brightness
 - If you like, the same PIN for new events, tasks, shopping items or birthdays
 - German and English, following the language set in Yuvomi
 
@@ -99,11 +99,13 @@ In the section "PIN" you can choose which new entries need the same PIN: events,
 - After 5 wrong attempts there is a pause of 30 seconds.
 - If the PIN cannot be read from Yuvomi, whatever it protects stays locked.
 
+The PIN has 4 digits. If you prefer 6, change "PIN length" in the same section: the planner then asks for a new PIN, twice. The way back to 4 digits is the same. The old PIN stays valid until the new one is saved.
+
 **The PIN only applies on the Wall Planner.** Whoever opens Yuvomi itself can still add entries there.
 
 Yuvomi modules have no storage of their own on the server, so the settings and the PIN are kept in a locked Yuvomi note called "Wall Planner – settings" (in German "Wandplaner – Einstellungen"). Only the account that created it and administrators can change it, but **everyone who can read notes can read the PIN**. It keeps small children from changing settings or adding entries. It is not a security feature.
 
-Forgot the PIN? Read it in the note, or let an administrator change it there.
+Forgot the PIN? Read it in the note, or let an administrator change it there, to 4 or 6 digits.
 
 ## Reminders
 

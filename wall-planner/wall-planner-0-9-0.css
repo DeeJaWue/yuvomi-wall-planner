@@ -1,4 +1,4 @@
-/* Wall Planner 0.8.0 – loaded on the module page only. Sizes are multiples of three units set in fitSize:
+/* Wall Planner 0.9.0 – loaded on the module page only. Sizes are multiples of three units set in fitSize:
    --u texts and tap areas (1px, more on large screens), --g spacing (smaller on small screens), --c clock and header.
    Arrangement: is-duo two columns, is-low little height, is-slim narrow columns, is-wide room for wide dialogs */
 .wp {
