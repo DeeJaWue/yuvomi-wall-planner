@@ -187,6 +187,9 @@ async def main():
 
         ctx, pg = await open_page(notes=note); ev = pg.evaluate
         await settings(pg)
+        installed = json.load(open(os.path.join(HERE, '..', 'wall-planner', 'module.json')))['version']
+        shown = await ev('document.querySelector(".wp-set-version")?.textContent || ""')
+        ok('settings show the installed version', shown == f'Version {installed}', shown)
         await section(pg, 'Show')
         for name in ('Weather', 'Shopping', 'Birthdays', 'Waste', 'Board', 'Mirror'):
             await pg.click(switch(name))

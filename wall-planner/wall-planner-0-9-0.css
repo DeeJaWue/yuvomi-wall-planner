@@ -405,6 +405,7 @@
 .wp-pin-key:active { background: var(--wp-tonal); }
 .wp-pin-help { padding: 0 calc(24 * var(--u)) calc(24 * var(--u)); text-align: center; font-size: calc(16 * var(--u)); color: var(--wp-muted); }
 .wp-dlg--set { width: calc(640 * var(--u)); }
+.wp-set-version { margin-right: auto; color: var(--wp-muted); font-size: calc(16 * var(--u)); white-space: nowrap; }
 .wp-set-nav { display: none; }
 .wp-set-sec > :last-child { border-bottom: 0; }
 .wp-set-sec + .wp-set-sec { border-top: 1px solid var(--wp-sline); }

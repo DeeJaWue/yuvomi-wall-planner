@@ -184,6 +184,7 @@
   "pin.changed": "PIN changed",
   "pin.forgot": "Forgot the PIN? It is in Yuvomi, in the note “{{note}}”.",
   "set.title": "Settings",
+  "set.version": "Version {{version}}",
   "set.saved": "Settings saved",
   "set.people": "People",
   "set.peopleHint": "Only people who are switched on can be selected. Events and tasks still show everyone assigned to them.",
