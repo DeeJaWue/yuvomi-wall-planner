@@ -177,6 +177,15 @@ async def main():
         ok('new shopping item: PIN first, then it is added', asked and 'Salt' in await names(), await names())
         await tab.fill('.wp-shop-input', 'Tea'); await tab.keyboard.press('Enter'); await tab.wait_for_timeout(1200)
         ok('the next item needs no PIN', 'Tea' in await names() and not await tab.query_selector('.wp-dlg--pin'))
+        # Another PIN length, there and back
+        old = '4321'
+        for new in ('123456', '2468'):
+            await tab.click('.wp-nav-gear'); await tab.wait_for_timeout(800); await pin(old); await tab.click('.wp-set-tab:text-is("PIN")')
+            await tab.select_option('.wp-row:has(.wp-lbl:text-is("PIN length")) select', str(len(new))); await tab.wait_for_timeout(300); await pin(new); await pin(new)
+            text = [n for n in (await tab.api('GET', '/notes'))[1]['data'] if 'wall-planner:1' in (n.get('content') or '')][0]['content']
+            await tab.click('.wp-col--mid .wp-plus'); await tab.wait_for_timeout(800); await pin(new)
+            ok(f'PIN with {len(new)} digits: in the note, settings kept, opens the form', text.startswith(f'PIN: {new}\n') and '"pinTask":true' in text and bool(await tab.query_selector('.wp-dlg--form')), text); await tab.click('.wp-x')
+            old = new
         await tab.click('.wp-nav-btn >> nth=1'); await tab.wait_for_timeout(1200)
         ok('mirror shows the camera', await tab.evaluate('(() => { const v = document.querySelector(".wp-view video"); return !!v && v.videoWidth > 0; })()')); await tab.keyboard.press('Escape')
         if '--shot' in sys.argv:
