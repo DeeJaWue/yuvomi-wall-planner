@@ -84,7 +84,7 @@ PIN: 1234
 wall-planner:1 {"hidden":[3],"weather":true,…}
 ```
 
-The note is found by the marker `wall-planner:1`, not by its title. `cleanSettings()` accepts only valid values, so old and hand-edited notes keep working. New settings need a default in `DEFAULTS`; if the meaning of an existing key changes, use a new key. Always write on top of the freshly read note (`saveSettings`), because two tablets may share it. The PIN is readable for everyone who can read notes. That is intended. It has 4 digits (default) or 6; the PIN itself is the only place that says which, so a PIN changed by hand in the note works too.
+Every account has its own note: found by the marker `wall-planner:1` and `created_by`, not by its title. An account without one reads the oldest note with the marker (up to 0.8.0 there was one for all) and makes its own when it saves for the first time; it never writes to a note of another account. `cleanSettings()` accepts only valid values, so old and hand-edited notes keep working. New settings need a default in `DEFAULTS`; if the meaning of an existing key changes, use a new key. Always write on top of the freshly read note (`saveSettings`), because two devices may use the same account. The PIN is readable for everyone who can read notes. That is intended. It has 4 digits (default) or 6; the PIN itself is the only place that says which, so a PIN changed by hand in the note works too.
 
 `pinEvent`, `pinTask`, `pinShop`, `pinBirthday` say which new entries need the PIN. Everything that creates an entry goes through `withPin()`. It and the gear read the note afresh, before asking and for every attempt; if that fails, the entry stays locked. Ticking off never asks.
 

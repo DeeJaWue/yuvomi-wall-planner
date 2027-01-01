@@ -155,7 +155,7 @@ async def main():
             return f'.wp-row:has(.wp-lbl:text-is("{name}")) .wp-switch'
 
         text = 'document.querySelector(".wp").innerText'
-        note = [{'id': 900, 'title': 'Wall Planner – settings', 'locked': True, 'content': 'PIN: 1234\n\nwall-planner:1 {}'}]
+        note = [{'id': 900, 'created_by': 99, 'title': 'Wall Planner – settings', 'locked': True, 'content': 'PIN: 1234\n\nwall-planner:1 {}'}]
 
         print('— Settings and PIN')
         ctx, pg = await open_page()
@@ -201,6 +201,41 @@ async def main():
         await ev('__notes.set([{ id: 900, content: "PIN: 1234\\n\\nwall-planner:1 {broken}" }])')
         await pg.reload(); await pg.wait_for_function('window.__ready'); await pg.wait_for_timeout(300)
         ok('damaged note: defaults', await ev('!!document.querySelector(".wp-shop-add").offsetParent'))
+        await ctx.close()
+
+        print('— Settings per tablet')
+        # The test page is signed in as "Tablet" (99); note 800 belongs to another tablet and is older
+        other = {'id': 800, 'created_by': 98, 'title': 'Wall Planner – settings', 'visibility': 'all', 'locked': True, 'content': 'PIN: 5678\n\nwall-planner:1 {"weather":false,"taskDays":14}'}
+        mine = {**note[0], 'title': 'Wall Planner – settings (Tablet)', 'content': 'PIN: 1234\n\nwall-planner:1 {"board":false}'}
+        NOTES, SET, TASKDAYS = '__notes.get()', '!!document.querySelector(".wp-dlg--set")', 'window.__writes.filter((w) => w[1].startsWith("/notes")).map((w) => w.slice(0, 2).join(" "))'
+        stored = lambda n: json.loads(re.search(r'wall-planner:1 (\{.*\})', n['content'])[1])
+        ctx, pg = await open_page(notes=[other, mine]); ev = pg.evaluate
+        await settings(pg, '5678'); ok('the PIN of another tablet does not open the settings', not await ev(SET))
+        await pin(pg, '1234'); ok('its own PIN does', await ev(SET))
+        await section(pg, 'Show'); await pg.click(switch('Mirror')); await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(400)
+        a, b = await ev(NOTES)
+        ok('saving changes the own note only', a == other and stored(b)['mirror'] is False and stored(b)['board'] is False and stored(b)['weather'] is True and b['content'].startswith('PIN: 1234\n'), (a, b))
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=[other]); ev = pg.evaluate
+        await settings(pg, '5678'); ok('no own note yet: the existing PIN and settings stay valid', await ev(SET))
+        ok('looking alone writes nothing', await ev(NOTES) == [other] and not await ev(TASKDAYS))
+        await section(pg, 'Show'); await pg.click(switch('Mirror')); await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(400)
+        n = await ev(NOTES)
+        ok('first saving makes an own note from them, the old one stays', len(n) == 2 and n[0] == other and n[1]['created_by'] == 99 and n[1]['content'].startswith('PIN: 5678\n') and stored(n[1])['taskDays'] == 14 and stored(n[1])['weather'] is False and stored(n[1])['mirror'] is False and n[1]['visibility'] == 'all' and n[1]['locked'] is True, n)
+        ok('the title names the tablet', n[1]['title'] == 'Wall Planner – settings (Tablet)', n[1]['title'])
+        await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(200)
+        ok('the PIN help names this note', '(Tablet)' in await ev('document.querySelector(".wp-pin-help").textContent'))
+        await pin(pg, '5678'); await section(pg, 'PIN'); await pg.click('.wp-set-pin'); await pg.wait_for_timeout(100); await pin(pg, '2468'); await pin(pg, '2468'); await pg.wait_for_timeout(300)
+        n = await ev(NOTES)
+        ok('a new PIN counts for this tablet only', len(n) == 2 and n[0] == other and n[1]['content'].startswith('PIN: 2468\n'), n)
+        await pg.reload(); await pg.wait_for_function('window.__ready'); await pg.wait_for_timeout(300)
+        await settings(pg, '2468'); ok('after a reload both are still there', await ev(SET) and not await ev('!!document.querySelector(".wp-card--weather")'))
+        await ctx.close()
+
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        await settings(pg); await pg.click('.wp-dlg .wp-btn-pri'); await pg.wait_for_timeout(400)
+        n = await ev(NOTES); ok('an own note from before gets the name too, no second one', len(n) == 1 and n[0]['title'] == 'Wall Planner – settings (Tablet)', n)
         await ctx.close()
 
         print('— PIN length')

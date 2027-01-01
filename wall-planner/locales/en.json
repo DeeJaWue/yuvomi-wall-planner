@@ -214,7 +214,6 @@
   "set.digits": "{{n}} digits",
   "set.denied": "Settings not available: this account needs permission to write notes.",
   "set.error": "Settings cannot be reached right now. Please try again shortly.",
-  "set.locked": "This account may not change the settings. Use the tablet or an administrator account.",
   "set.noNote": "The settings note is missing. Please open the settings again and set a PIN.",
   "wmo.0": "Clear",
   "wmo.1": "Mostly clear",

@@ -64,7 +64,7 @@ async def main():
         ok('empty Yuvomi set up', r[0] == 201, r)
         anna = await login('anna')
         ids = {'anna': 1}
-        for name, role in (('ben', 'parent'), ('cleo', 'child'), ('tablet', 'other')):
+        for name, role in (('ben', 'parent'), ('cleo', 'child'), ('tablet', 'other'), ('hall', 'other')):
             r = await anna.api('POST', '/auth/users', {'username': name, 'display_name': name.capitalize(), 'password': PW, 'role': 'member', 'family_role': role, 'avatar_color': '#EC4899'})
             ids[name] = (r[1].get('user') or r[1].get('data') or r[1]).get('id')
             ok(f'account {name}', r[0] == 201 and ids[name], r)
@@ -81,6 +81,7 @@ async def main():
         want = {'calendar': 'write', 'tasks': 'write', 'shopping': 'write', 'notes': 'write', 'waste': 'read', 'ext:wall-planner': 'write'}
         r = await anna.api('PUT', f'/permissions/user/{ids["tablet"]}', {'modules': {k: want.get(k, 'none') for k in keys}, 'widgets': {}, 'capabilities': {}})
         ok('permissions from the README can be set', r[0] == 200, r)
+        await anna.api('PUT', f'/permissions/user/{ids["hall"]}', {'modules': {k: want.get(k, 'none') for k in keys}, 'widgets': {}, 'capabilities': {}})
         empty = await login('anna')
         wrong = []
         empty.on('pageerror', lambda e: wrong.append(str(e)))
@@ -197,6 +198,38 @@ async def main():
         ok('fits beside the Yuvomi menu', await tab.evaluate('(() => { const r = document.querySelector(".wp").getBoundingClientRect(); return r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1 && document.scrollingElement.scrollHeight <= innerHeight + 1; })()'))
         if '--shot' in sys.argv:
             await tab.screenshot(path='/tmp/yuvomi-menu.png')
+
+        # A second tablet with its own account, then an update of the module
+        async def notes():
+            return {n['created_by']: n for n in (await anna.api('GET', '/notes'))[1]['data'] if 'wall-planner:1' in (n.get('content') or '')}
+
+        async def gear(pg, code):
+            await pg.click('.wp-nav-gear'); await pg.wait_for_timeout(800)
+            for d in code:
+                await pg.click(f'.wp-pin-key:text-is("{d}")')
+            await pg.wait_for_timeout(1200)
+            return bool(await pg.query_selector('.wp-dlg--set'))
+        first = (await notes())[ids['tablet']]
+        hall = await login('hall')
+        await hall.goto(URL + '/m/wall-planner?kiosk=1'); await hall.wait_for_selector('.wp-grid', timeout=20000); await hall.wait_for_timeout(1500)
+        ok('second tablet: the existing PIN opens its settings', await gear(hall, '2468'))
+        await hall.click('.wp-dlg .wp-btn-pri'); await hall.wait_for_timeout(1500)
+        await gear(hall, '2468'); await hall.click('.wp-set-tab:text-is("PIN")'); await hall.click('.wp-set-pin'); await hall.wait_for_timeout(300)
+        for _ in range(2):
+            for d in '1111':
+                await hall.click(f'.wp-pin-key:text-is("{d}")')
+            await hall.wait_for_timeout(1200)
+        now = await notes()
+        ok('second tablet: own note with its name and PIN, the first one untouched', len(now) == 2 and now[ids['tablet']] == first and now[ids['hall']]['title'].endswith('(Hall)') and now[ids['hall']]['content'].startswith('PIN: 1111\n'), now)
+        ok('the first note has the name of its tablet', first['title'].endswith('(Tablet)'), first['title'])
+        r = await anna.evaluate('''async (b64) => { const c = decodeURIComponent(document.cookie.split('; ').find((x) => x.startsWith('csrf-token='))?.slice(11) || '');
+          const u = Uint8Array.from(atob(b64), (x) => x.charCodeAt(0)); const r = await fetch('/api/v1/modules/install/zip?overwrite=1', { method: 'POST', headers: { 'Content-Type': 'application/zip', 'X-CSRF-Token': c }, body: u }); return [r.status, await r.json()]; }''', __import__('base64').b64encode(zipball()).decode())
+        on = await anna.api('PATCH', '/modules/wall-planner', {'enabled': True})
+        opened = []
+        for pg, code in ((tab, '2468'), (hall, '1111')):
+            await pg.goto(URL + '/m/wall-planner?kiosk=1'); await pg.wait_for_selector('.wp-grid', timeout=20000); await pg.wait_for_timeout(1500)
+            opened.append(await gear(pg, code))
+        ok('module replaced by an update: both tablets keep their PIN and settings', r[0] == 201 and r[1].get('replaced') and on[0] == 200 and opened == [True, True] and await notes() == now, (r, on, opened))
         await b.close()
     print(f'\n{len(failed)} failed' if failed else '\nAll checks against a real Yuvomi passed')
     sys.exit(1 if failed else 0)

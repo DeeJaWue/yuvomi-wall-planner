@@ -214,7 +214,6 @@
   "set.digits": "{{n}} Ziffern",
   "set.denied": "Einstellungen nicht möglich: Dieses Konto braucht das Recht „Notizen schreiben“.",
   "set.error": "Einstellungen gerade nicht erreichbar. Bitte gleich noch einmal versuchen.",
-  "set.locked": "Dieses Konto darf die Einstellungen nicht ändern. Das geht am Tablet oder als Administrator.",
   "set.noNote": "Die Notiz mit den Einstellungen fehlt. Bitte die Einstellungen neu öffnen und eine PIN festlegen.",
   "wmo.0": "Klar",
   "wmo.1": "Überwiegend klar",

@@ -103,9 +103,11 @@ The PIN has 4 digits. If you prefer 6, change "PIN length" in the same section: 
 
 **The PIN only applies on the Wall Planner.** Whoever opens Yuvomi itself can still add entries there.
 
-Yuvomi modules have no storage of their own on the server, so the settings and the PIN are kept in a locked Yuvomi note called "Wall Planner – settings" (in German "Wandplaner – Einstellungen"). Only the account that created it and administrators can change it, but **everyone who can read notes can read the PIN**. It keeps small children from changing settings or adding entries. It is not a security feature.
+Yuvomi modules have no storage of their own on the server, so the settings and the PIN are kept in a locked Yuvomi note called "Wall Planner – settings (name of the account)" (in German "Wandplaner – Einstellungen (…)"). Only the account that created it and administrators can change it, but **everyone who can read notes can read the PIN**. It keeps small children from changing settings or adding entries. It is not a security feature.
 
-Forgot the PIN? Read it in the note, or let an administrator change it there, to 4 or 6 digits.
+**Several tablets:** give each one its own account, then each has its own PIN and settings. A tablet that has never saved its settings uses those of the oldest note. To separate it, tap the gear, enter that PIN and save once. Tablets with the same account share everything. An update of the module does not touch the notes.
+
+Forgot the PIN? Read it in the tablet's note, or let an administrator change it there, to 4 or 6 digits.
 
 ## Reminders
 
@@ -121,7 +123,7 @@ Everything is in Yuvomi, except the drawing and a copy of the settings (without 
 
 ## Removing it
 
-Delete the module in Yuvomi's settings, or the folder `modules/wall-planner` if you copied it by hand. Then delete the note "Wall Planner – settings".
+Delete the module in Yuvomi's settings, or the folder `modules/wall-planner` if you copied it by hand. Then delete the notes "Wall Planner – settings".
 
 ## Yuvomi API used
 
