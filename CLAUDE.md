@@ -50,7 +50,7 @@ One file, one exported `render(container, { user, signal })`. Sections are marke
 - **Clean up:** every listener gets `{ signal }`, timers go through `later()`; when `signal` aborts, nothing may keep running and the camera must be off.
 - **Loading:** every minute and when the tab becomes visible; the full birthday list only every 15 minutes (Yuvomi allows 300 requests per minute). Tiles that are switched off are not loaded.
 - **Undo:** a ticked item disappears at once, but is sent only after 8 seconds (at once when the page is left).
-- **People:** from `dashboard.users`. Hidden people are stored by id and cannot be selected, but stay visible where they are assigned.
+- **People:** from `dashboard.users`. Hidden people are stored by id and cannot be selected, but stay visible where they are assigned. `dashboard.users` also brings the profile pictures (`avatar_data`, a data URL); `fillFace()` shows them or the first letter. Tasks and events carry an address of the same server instead, used only for people who are not in that list.
 
 ### Screen sizes
 

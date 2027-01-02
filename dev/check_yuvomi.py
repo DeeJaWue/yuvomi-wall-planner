@@ -96,6 +96,10 @@ async def main():
             await anna.api('POST', '/shopping', {'name': 'Groceries'})
         await anna.api('POST', '/tasks', {'title': 'Water the plants', 'assigned_to': [ids['anna'], ids['ben']], 'due_date': str(date.today())})
 
+        picture = await anna.evaluate("(() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.fillStyle = '#FDE68A'; g.fillRect(0, 0, 256, 256); return c.toDataURL('image/jpeg'); })()")
+        r = await anna.api('PATCH', '/auth/me/profile', {'avatar_data': picture})
+        ok('profile picture can be set', r[0] == 200, r)
+
         tab = await login('tablet')
         errors = []
         tab.on('pageerror', lambda e: errors.append(str(e)))
@@ -106,6 +110,8 @@ async def main():
         await tab.wait_for_timeout(2500)
         text = await tab.evaluate('document.querySelector(".wp").innerText')
         ok('opens with real data', 'Water the plants' in text, text[:300])
+        faces = await tab.locator('.wp-task:has-text("Water the plants") .wp-face').evaluate_all('(l) => l.map((f) => { const i = f.querySelector("img"); return i ? (i.complete ? i.naturalWidth : 0) : f.textContent; })')
+        ok('profile picture of Anna, letter of Ben', faces == [256, 'B'], faces)
         ok('covers the whole screen in kiosk mode', await tab.evaluate('(() => { const r = document.querySelector(".wp").getBoundingClientRect(); return r.left === 0 && r.top === 0 && r.width === innerWidth && r.height === innerHeight; })()'))
 
         async def pin(code):
