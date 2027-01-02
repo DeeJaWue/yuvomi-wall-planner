@@ -124,6 +124,8 @@ const shortDate = (key) => new Date(`${key}T12:00:00`)
   .toLocaleDateString(dateLocale(), { weekday: 'short', day: '2-digit', month: '2-digit' }).replace(/\.?,/, '');
 const weekdayShort = (key) => new Date(`${key}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short' }).replace('.', '');
 const listOf = (res) => (Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []));
+// Profile pictures as Yuvomi sends them: in the answer itself or as an address on the same server, nothing else
+const PICTURE = /^(data:image\/(png|jpeg|webp);base64,|\/api\/v1\/people\/\d+\/avatar\?v=)/i;
 const initialsOf = (name) => (name || '?').trim().charAt(0).toUpperCase();
 // Text colour on a person's colour: white or near-black, whichever reads better (WCAG contrast)
 const inkOn = (hex) => {
@@ -422,6 +424,15 @@ export async function render(container, context) {
     const text = T('event.more', { count: n }); if (todayMoreText.textContent === text) return;
     todayMoreText.textContent = text; todayMore.setAttribute('aria-label', T('event.moreAria', { count: n }));
   }
+  // One person in a circle: the profile picture with an edge in their colour; without a picture (or if it cannot be read) the first letter
+  function fillFace(circle, u) {
+    const color = userColor(u); circle.style.background = color; circle.style.color = inkOn(color);
+    const src = pictureOf(u);
+    if (!src) { circle.textContent = initialsOf(u.display_name); return; }
+    const img = el('img', 'wp-face-pic'); img.alt = ''; img.decoding = 'sync'; img.draggable = false;
+    img.addEventListener('error', () => { circle.textContent = initialsOf(u.display_name); }, { signal });
+    img.src = src; circle.replaceChildren(img);
+  }
   // People as circles in their Yuvomi colour, slightly overlapping; nobody assigned = "F" (family)
   function avatars(who, size) {
     const wrap = el('span', size === 'sm' ? 'wp-faces wp-faces--sm' : 'wp-faces');
@@ -429,7 +440,7 @@ export async function render(container, context) {
     const face = (txt, color, extra) => { const a = el('span', extra ? `wp-face ${extra}` : 'wp-face', txt); a.style.background = color; a.style.color = inkOn(color); wrap.append(a); };
     if (!who.length) { face(T('family.initial'), FAMILY_COLOR); return wrap; }
     const shown = who.length > MAX_FACES ? who.slice(0, MAX_FACES - 1) : who;
-    shown.forEach((u) => face(initialsOf(u.display_name), userColor(u)));
+    shown.forEach((u) => { const a = el('span', 'wp-face'); fillFace(a, u); wrap.append(a); });
     if (shown.length < who.length) face(`+${who.length - shown.length}`, FAMILY_COLOR, 'wp-face--more');
     return wrap;
   }
@@ -446,6 +457,8 @@ export async function render(container, context) {
   // Selectable is whoever is not hidden in the settings; assigned people always stay visible
   const people = () => state.users.filter((u) => !cfg.hidden.includes(u.id));
   const userColor = (u) => u?.color || u?.avatar_color || FAMILY_COLOR;
+  // The family list is the newest source; only people who are not in it bring their own picture
+  const pictureOf = (u) => { const src = (state.users.find((p) => p.id === u.id) || u).avatar_data; return PICTURE.test(src || '') ? src : ''; };
   // Order as in the family (Yuvomi dashboard), not as assigned
   const rankOf = (u) => { const i = state.users.findIndex((p) => p.id === u.id); return i < 0 ? state.users.length : i; };
   const realAssignees = (list) => (Array.isArray(list) ? list.filter(Boolean).sort((a, b) => rankOf(a) - rankOf(b)) : []);
@@ -1219,7 +1232,7 @@ export async function render(container, context) {
     const g = el('div', 'wp-who-grid');
     people().forEach((u) => {
       const b = el('button', 'wp-who'); b.type = 'button';
-      const c = el('span', 'wp-who-circle', initialsOf(u.display_name)); c.style.background = userColor(u); c.style.color = inkOn(userColor(u)); c.setAttribute('aria-hidden', 'true');
+      const c = el('span', 'wp-who-circle'); fillFace(c, u); c.setAttribute('aria-hidden', 'true');
       b.append(c, el('span', 'wp-who-name', u.display_name));
       b.addEventListener('click', () => completeTask(t, u), { signal });
       g.append(b);

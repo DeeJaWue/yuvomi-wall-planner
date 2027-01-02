@@ -4,7 +4,14 @@ window.__longnote = new URLSearchParams(location.search).has('long') ? '\n'+Arra
 const d = new Date(); const pad = n => String(n).padStart(2,'0');
 const k = (o=0) => { const x = new Date(d); x.setDate(x.getDate()+o); return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`; };
 const U = { 1:{id:1,display_name:'Anna',color:'#2563EB'}, 2:{id:2,display_name:'Ben',color:'#A21CAF'}, 3:{id:3,display_name:'Cleo',color:'#F59E0B'}, 4:{id:4,display_name:'Dora',color:'#15803D'}, 99:{id:99,display_name:'Tablet',color:'#EC4899'} };
-const users = Object.values(U).map(u => ({ id:u.id, display_name:u.display_name, avatar_color:u.color }));
+// Anna and Cleo have a profile picture (drawn here), the others none. ?pictures=broken: pictures no browser can read
+const portrait = (sky, skin, hair) => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  const disc = (color, x, y, r, r2 = r) => { g.fillStyle = color; g.beginPath(); g.ellipse(x, y, r, r2, 0, 0, 7); g.fill(); };
+  g.fillStyle = sky; g.fillRect(0, 0, 256, 256); disc(hair, 128, 112, 78, 84); disc(hair, 128, 256, 104, 62); disc(skin, 128, 128, 56, 64); disc('#1C1917', 108, 122, 7); disc('#1C1917', 148, 122, 7);
+  g.strokeStyle = '#1C1917'; g.lineWidth = 6; g.beginPath(); g.arc(128, 142, 22, .3, 2.84); g.stroke(); return c.toDataURL('image/png'); };
+const broken = new URLSearchParams(location.search).get('pictures') === 'broken';
+const PICS = { 1: portrait('#BFDBFE', '#F2C9A5', '#7C2D12'), 3: portrait('#FDE68A', '#B77B52', '#292524') };
+const users = Object.values(U).map(u => ({ id:u.id, display_name:u.display_name, avatar_color:u.color, avatar_data: PICS[u.id] ? (broken ? 'data:image/png;base64,AAAA' : PICS[u.id]) : null }));
 const au = (...ids) => ids.map(i => U[i]);
 const db = {
   events: [ { id:50, title:'School holidays', start_datetime:k(-1), end_datetime:k(8), all_day:0, assigned_users:[] },
@@ -80,4 +87,4 @@ export const api = {
     return delay({ data:{} }); },
 };
 
-window.__db = db; window.__notes = N;
+window.__db = db; window.__users = users; window.__notes = N;

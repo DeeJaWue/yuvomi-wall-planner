@@ -198,6 +198,10 @@
 .wp-ev--fam .wp-faces { --wp-ring: var(--wp-hl-bg); }
 .wp-dlg .wp-faces { --wp-ring: var(--wp-sheet); }
 
+/* Profile picture: the edge around it is the colour of the person */
+.wp-face-pic { display: block; width: calc(100% - 4 * var(--u)); height: calc(100% - 4 * var(--u)); border-radius: 50%; object-fit: cover; pointer-events: none; }
+.wp-who-circle .wp-face-pic { width: calc(100% - 8 * var(--u)); height: calc(100% - 8 * var(--u)); }
+
 /* Shopping */
 .wp-shop-add { position: relative; display: flex; gap: calc(8 * var(--u)); flex-shrink: 0; }
 /* Suggestions while typing: lie over the list and whatever is below */

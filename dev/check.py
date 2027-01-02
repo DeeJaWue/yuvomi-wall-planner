@@ -203,6 +203,33 @@ async def main():
         ok('damaged note: defaults', await ev('!!document.querySelector(".wp-shop-add").offsetParent'))
         await ctx.close()
 
+        print('— Profile pictures')
+        # Anna and Cleo have one, Ben has none. What a circle shows: "picture" or its letter
+        FACES = '(l) => l.map((f) => { const i = f.querySelector("img"); return i ? (i.complete && i.naturalWidth && !f.textContent ? "picture" : "broken") : f.textContent; })'
+        coffee = '.wp-ev:has(.wp-ev-title:text-is("Coffee with Grandma")) .wp-face'
+        faces = lambda pg, sel: pg.locator(sel).evaluate_all(FACES)
+        ctx, pg = await open_page(notes=note); ev = pg.evaluate
+        got = await faces(pg, coffee)
+        ok('picture from Yuvomi, letter for people without one', got == ['picture', 'B'], got)
+        box = await pg.locator(coffee).first.evaluate('(f) => { const i = f.querySelector("img").getBoundingClientRect(), r = f.getBoundingClientRect(); return [r.width, r.height, i.left - r.left, r.right - i.right, i.top - r.top, r.bottom - i.bottom, getComputedStyle(f).backgroundColor]; }')
+        ok('picture is round, same size as a letter, with an edge in the colour of the person', box[0] == box[1] == 30 and all(1 <= x <= 4 for x in box[2:6]) and box[6] == 'rgb(37, 99, 235)', box)
+        await pg.click('.wp-task:has(.wp-task-title:text-is("Empty the dishwasher")) .wp-check'); await pg.wait_for_timeout(300)
+        got = await faces(pg, '.wp-who-circle')
+        ok('"Who did it?" shows the pictures too', got == ['picture', 'B', 'picture', 'D', 'T'], got)
+        await pg.click('.wp-dlg-foot .wp-btn-sec')
+        await settings(pg); got = await faces(pg, '.wp-set-person .wp-face')
+        ok('settings show the pictures too', got == ['picture', 'B', 'picture', 'D', 'T'], got); await pg.click('.wp-x')
+        await pg.click('.wp-nav-btn >> nth=0'); await pg.wait_for_timeout(200)
+        ok('pens on the board keep letter and colour', await ev('[...document.querySelectorAll(".wp-pen-dot")].map((d) => d.textContent).join("") + document.querySelectorAll(".wp-pen-dot img").length') == 'ABCDT0')
+        await pg.click('.wp-board-close')
+        await ev('__users[0].avatar_data = null; __users[1].avatar_data = "https://example.org/x.png"; document.dispatchEvent(new Event("visibilitychange"))'); await pg.clock.run_for(61000); await pg.wait_for_timeout(400)
+        got = await faces(pg, coffee)
+        ok('removed picture: letter again; addresses outside Yuvomi are not loaded', got == ['A', 'B'], got)
+        await ctx.close()
+        ctx, pg = await open_page(query='?lang=en&pictures=broken'); got = await faces(pg, coffee)
+        ok('unreadable picture: letter', got == ['A', 'B'], got)
+        await ctx.close()
+
         print('— Settings per tablet')
         # The test page is signed in as "Tablet" (99); note 800 belongs to another tablet and is older
         other = {'id': 800, 'created_by': 98, 'title': 'Wall Planner – settings', 'visibility': 'all', 'locked': True, 'content': 'PIN: 5678\n\nwall-planner:1 {"weather":false,"taskDays":14}'}
