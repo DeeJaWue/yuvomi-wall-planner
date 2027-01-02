@@ -2,7 +2,7 @@
 
 Versions follow `MAJOR.MINOR.PATCH`. Until 1.0.0, settings or behaviour may still change between minor versions.
 
-## 0.9.0 – unreleased
+## 0.9.0 – 2027-01-02
 
 - PIN with 6 digits instead of 4, if you like: Settings → PIN → PIN length. The planner then asks for the new PIN twice; the way back is the same. Nothing changes for existing PINs
 - Every tablet now keeps its own PIN and settings, if it has its own Yuvomi account. Until now all tablets shared one note. Nothing is lost: the existing PIN and settings stay valid until you save the settings on a tablet for the first time. It then gets its own note, and the old one stays as it is
